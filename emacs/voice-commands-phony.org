@@ -1,0 +1,1072 @@
+#+STARTUP: show2levels
+* voice commands phony
+** emacs
+*** buffer commands
+**** save
+
+Saves the current buffer to its associated file on disk.
+
+#+begin_example
+Save current buffer
+#+end_example
+
+**** close
+
+Kills the currently active buffer.
+
+#+begin_example
+Close current buffer
+#+end_example
+
+**** mark buffer
+
+Selects the entire contents of the current buffer (runs ~mark-whole-buffer~).
+
+#+begin_example
+Select full buffer
+#+end_example
+
+**** list buffers
+
+Opens the standard Emacs buffer menu listing all currently open buffers.
+
+#+begin_example
+List open buffers
+#+end_example
+
+**** switch buffer
+
+Invokes ~consult-buffer~ to interactively search and switch to another buffer.
+
+#+begin_example
+Switch active buffer
+#+end_example
+
+**** messages
+
+Switches the current window directly to the ~*Messages*~ buffer.
+
+#+begin_example
+Message buffer
+#+end_example
+
+*** window commands
+**** other window
+
+Cycles cursor focus to the next visible window in the active frame.
+
+#+begin_example
+Switch window
+#+end_example
+
+**** delete window
+
+Closes the currently focused window pane.
+
+#+begin_example
+Close window
+#+end_example
+
+**** delete other window
+
+Closes all other windows except for the currently active one.
+
+#+begin_example
+Close other window
+#+end_example
+
+**** toggle side window
+
+Toggles the visibility of dedicated side windows in the current frame.
+
+#+begin_example
+Toggle side window
+#+end_example
+
+**** split below
+
+Splits the active window horizontally into two stacked panes.
+
+#+begin_example
+Split window below
+#+end_example
+
+**** split right
+
+Splits the active window vertically into side-by-side panes.
+
+#+begin_example
+Split window right
+#+end_example
+
+**** window transpose
+
+Transposes the layout arrangement of current window splits.
+
+#+begin_example
+Window layout transpose
+#+end_example
+
+**** window left right
+
+Flips the active window layout horizontally across the vertical axis.
+
+#+begin_example
+Window flip left right
+#+end_example
+
+**** window top down
+
+Flips the active window layout vertically across the horizontal axis.
+
+#+begin_example
+Window flip top down
+#+end_example
+
+**** window clockwise
+
+Rotates all open windows in the current frame clockwise.
+
+#+begin_example
+Window rotate clockwise
+#+end_example
+
+**** window anti-clockwise
+
+Rotates all open windows in the current frame anti-clockwise.
+
+#+begin_example
+Window rotate anti-clockwise
+#+end_example
+
+*** delete commands
+**** delete N lines
+
+Deletes N consecutive lines starting from the line under point.
+
+#+begin_example
+delete <N> lines
+#+end_example
+
+- Accepted arguments: Any spoken integer (N greater than 1).
+  Larger numbers are accepted and processed directly by deleting that specific count of lines.
+
+**** delete target
+
+Deletes the text enclosed within a specified syntactic boundary (target).
+
+#+begin_example
+delete <target>
+#+end_example
+
+- Options:
+  - region
+  - sentence
+  - buffer
+  - line
+
+**** delete <Number> words
+
+Deletes N words forward from the current cursor location.
+
+#+begin_example
+delete <N> words
+#+end_example
+
+- Accepted arguments: Any spoken integer (N greater than 1).
+
+**** delete word
+
+Deletes a single word directly to the right of the cursor.
+
+#+begin_example
+delete word
+#+end_example
+
+*** undo and redo
+**** undo
+
+Reverts the last edit operation in the current buffer.
+
+#+begin_example
+Undo last action
+#+end_example
+
+**** redo
+
+Reapplies the last undone change.
+
+#+begin_example
+Redo action
+#+end_example
+
+**** undo tree
+
+Opens the visual undo tree window (~undo-tree-visualize~) to navigate edit history branching.
+
+#+begin_example
+Show undo tree
+#+end_example
+
+*** copy and paste
+**** yank
+
+Copies the active region if selected, or the current line if no region is active, into the kill ring.
+
+#+begin_example
+Yank line or region
+#+end_example
+
+**** yank line
+
+Copies the entire current line into the kill ring explicitly.
+
+#+begin_example
+Yank current line
+#+end_example
+
+**** paste
+
+Pastes (yanks) the most recent text entry from the kill ring at point.
+
+#+begin_example
+Paste from kill ring
+#+end_example
+
+*** open file
+
+Opens the file under the cursor when inside a Dired buffer.
+
+#+begin_example
+Open file under cursor
+#+end_example
+
+*** go to line <Number>
+
+Jumps directly to line line number $N$ in the active buffer.
+
+#+begin_example
+go to line <N>
+#+end_example
+
+- Accepted arguments: Any positive integer (e.g., "go to line forty five" jumps to line 45).
+  Numbers larger than 9 are fully supported and will not be listed individually.
+
+*** execute
+
+Runs ~org-ctrl-c-ctrl-c~ interactively to evaluate code blocks, toggle checkboxes, or execute Org elements at point.
+
+#+begin_example
+Run org-ctrl-c-ctrl-c
+#+end_example
+
+*** paragraph commands
+**** next paragraph
+
+Moves the cursor forward to the beginning of the next paragraph.
+
+#+begin_example
+Go to next paragraph
+#+end_example
+
+**** previous paragraph
+
+Moves the cursor backward to the beginning of the previous paragraph.
+
+#+begin_example
+Go to prev paragraph
+#+end_example
+
+*** text commands
+**** new line
+
+Inserts a single new indented line below the current line without splitting the existing line text.
+
+#+begin_example
+Insert a new indented line below
+#+end_example
+
+**** new lines <Number>
+
+Inserts N new indented lines below the current line.
+
+#+begin_example
+Insert N new indented lines below
+#+end_example
+
+- Accepted arguments: Any spoken integer (N greater than 1).
+
+**** space
+
+Replaces neighboring whitespace around point with a single space (~just-one-space~).
+
+#+begin_example
+Insert space
+#+end_example
+
+*** scroll commands
+**** scroll up
+
+Scrolls the active buffer view up by one full screen page.
+
+#+begin_example
+Scroll page up
+#+end_example
+
+**** scroll down
+
+Scrolls the active buffer view down by one full screen page.
+
+#+begin_example
+Scroll page down
+#+end_example
+
+**** top
+
+Jumps cursor directly to the first line/character of the buffer.
+
+#+begin_example
+Go to the first line of the buffer
+#+end_example
+
+**** bottom
+
+Jumps cursor directly to the end of the buffer.
+
+#+begin_example
+Go to the last line of the buffer
+#+end_example
+
+*** cursor commands
+**** cursor up <Number> lines
+
+Moves the cursor up by N lines using Evil motion.
+
+#+begin_example
+cursor up <N> lines
+#+end_example
+
+- Accepted arguments: Any spoken integer (N greater then 1).
+
+**** cursor down <Number> lines
+
+Moves the cursor down by N lines using Evil motion.
+
+#+begin_example
+cursor down <N> lines
+#+end_example
+
+- Accepted arguments: Any spoken integer (N greater then 1).
+
+*** spell checking
+**** spell check word
+
+Launches ~ispell-word~ to check and correct spelling for the word at point.
+
+#+begin_example
+Spell check word
+#+end_example
+
+**** spell check buffer
+
+Launches ~ispell-buffer~ to check and correct spelling across the entire buffer.
+
+#+begin_example
+Spell check buffer
+#+end_example
+
+*** dictionary
+
+Looks up the dictionary definition of the word under point using the configured dictionary server.
+
+#+begin_example
+Look up definition
+#+end_example
+
+*** org mode
+**** insert heading
+
+Inserts a new Org mode heading at the current depth level.
+
+#+begin_example
+Insert new heading
+#+end_example
+
+**** insert subheading
+
+Inserts a new Org mode subheading nested underneath the active heading.
+
+#+begin_example
+Insert subheading
+#+end_example
+
+**** next heading
+
+Jumps to the next visible Org heading in the buffer.
+
+#+begin_example
+Jump to next heading
+#+end_example
+
+**** previous heading
+
+Jumps to the previous visible Org heading in the buffer.
+
+#+begin_example
+Jump to prev heading
+#+end_example
+
+**** toggle element
+
+Toggles folding state (expands or collapses) of the Org heading or block under cursor.
+
+#+begin_example
+Toggle Org block or heading
+#+end_example
+
+**** cycle headings
+
+Cycles global visibility across all Org headings between OVERVIEW, CONTENTS, and SHOW ALL.
+
+#+begin_example
+Cycle global visibility across OVERVIEW, CONTENTS, and SHOW ALL
+#+end_example
+
+*** org mode source blocks
+**** edit block
+
+Opens the code block at point inside a dedicated edit buffer (~org-edit-special~).
+
+#+begin_example
+Edit source block
+#+end_example
+
+**** exit block
+
+Saves changes and exits the specialized code block editing buffer (~org-edit-src-exit~).
+
+#+begin_example
+Exit source block
+#+end_example
+
+**** next block
+
+Jumps cursor forward to the next Org Babel source block (~org-babel-next-src-block~).
+
+#+begin_example
+Jump to next block
+#+end_example
+
+**** previous block
+
+Jumps cursor backward to the previous Org Babel source block (~org-babel-previous-src-block~).
+
+#+begin_example
+Jump to prev block
+#+end_example
+
+*** org babel tangle
+**** tangle block
+
+Tangles only the single Babel code block currently under point.
+
+#+begin_example
+Tangle babel block
+#+end_example
+
+**** tangle file
+
+Tangles all code blocks in the current Org file to their specified output targets.
+
+#+begin_example
+Tangle current file
+#+end_example
+
+*** org todo state
+
+Cycles the TODO state keyword of the current Org item.
+
+#+begin_example
+Change TODO state of an item
+#+end_example
+
+*** narrow and widen commands
+**** narrow
+
+Narrows the buffer view exclusively to the current Org subtree (~org-narrow-to-subtree~).
+
+#+begin_example
+Narrow subtree
+#+end_example
+
+**** widen
+
+Widens the narrowed buffer back to display the full file content (~widen~).
+
+#+begin_example
+Widen subtree
+#+end_example
+
+*** tab commands
+**** new tab
+
+Opens a new Emacs tab bar tab.
+
+#+begin_example
+Open new tab
+#+end_example
+
+**** close tab
+
+Closes the active tab bar tab.
+
+#+begin_example
+Close current tab
+#+end_example
+
+**** move tab forwards
+
+Moves the current tab one position to the right.
+
+#+begin_example
+Move tab right
+#+end_example
+
+**** move tab backwards
+
+Moves the current tab one position to the left.
+
+#+begin_example
+Move tab left
+#+end_example
+
+**** next tab
+
+Switches to the next tab on the right.
+
+#+begin_example
+Switch to next tab
+#+end_example
+
+**** previous tab
+
+Switches to the previous tab on the left.
+
+#+begin_example
+Switch to prev tab
+#+end_example
+
+**** first tab
+
+Switches directly to the very first tab on the bar.
+
+#+begin_example
+Switch to first tab
+#+end_example
+
+**** last tab
+
+Switches directly to the last tab on the bar.
+
+#+begin_example
+Switch to last tab
+#+end_example
+
+**** switch to tab <Number>
+
+Switches directly to tab number N.
+
+#+begin_example
+switch to tab <N>
+#+end_example
+
+- Accepted arguments:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+
+**** move tab to <Number>
+
+Moves the position of the current tab to index N.
+
+#+begin_example
+Move current tab to position N
+#+end_example
+
+- Accepted arguments:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+
+*** line numbers
+
+Toggles the display of line numbers (~display-line-numbers-mode~) in the buffer.
+
+#+begin_example
+Toggle line numbers
+#+end_example
+
+*** magit stage and commit
+
+Stages all untracked and modified files silently, then opens the Magit commit buffer.
+
+#+begin_example
+Magit stage & commit
+#+end_example
+
+*** treesitter commands
+**** tree sitter
+
+Toggles ~treesit-explore-mode~ in a side window for analyzing syntax trees.
+
+#+begin_example
+Explore tree-sitter
+#+end_example
+
+*** selection commands
+**** select paragraph
+
+Marks the current paragraph surrounding point.
+
+#+begin_example
+Select paragraph
+#+end_example
+
+**** select subtree
+
+Marks the entire current Org subtree.
+
+#+begin_example
+select subtree
+#+end_example
+
+**** select line
+
+Selects the entire current line.
+
+#+begin_example
+Select line
+#+end_example
+
+**** select <Number> lines
+
+Selects N lines starting from the current line downward.
+
+#+begin_example
+Select <N> number of lines
+#+end_example
+
+- Accepted arguments: Any spoken integer (N greater than 1).
+
+**** select contents
+
+Selects the text content of the current Org subtree, excluding heading meta-data.
+
+#+begin_example
+Select contents
+#+end_example
+
+**** select element
+
+Marks the Org syntax element under point (~org-mark-element~).
+
+#+begin_example
+Select element
+#+end_example
+
+**** select element contents
+
+Selects the body contents of the active Org context/element.
+
+#+begin_example
+Select element contents
+#+end_example
+
+**** pick list
+
+Marks the entire Org list structure under point.
+
+#+begin_example
+Pick list
+#+end_example
+
+**** toggle list
+
+Toggles the marked region or list/paragraph under point to bulleted list items.
+
+#+begin_example
+Toggle item to list
+#+end_example
+
+*** help buffer
+**** help
+
+Opens standard Emacs help prompt (~help-for-help~).
+
+#+begin_example
+Open Emacs help
+#+end_example
+
+**** voice
+
+Toggles the dedicated side-window listing all voice commands and docstrings.
+
+#+begin_example
+Voice commmands sidebar
+#+end_example
+
+*** bookmarks 
+
+Generates spoken commands dynamically based on entries inside standard Emacs ~bookmark-alist~.
+
+#+begin_example
+<bookmark-name>
+#+end_example
+
+** mangowm
+*** layout <layout>
+
+Changes the active MangoWM window layout scheme.
+
+#+begin_example
+Switch MangoWM layout
+#+end_example
+
+- Options:
+  - tile
+  - scroller
+  - monocle
+  - grid
+  - deck
+  - center tile
+  - vertical tile
+  - right tile
+  - vertical scroller
+  - vertical grid
+  - vertical deck
+  - dwindle
+  - fair
+  - vertical fair
+
+*** workspace <1..9>
+
+Switches view directly to workspace N.
+
+#+begin_example
+Switch to MangoWM workspace 1..9
+#+end_example
+
+- Options:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+
+*** move window to workspace <1..9>
+
+Moves the focused window to workspace N.
+
+#+begin_example
+Move MangoWM window to workspace 1..9
+#+end_example
+
+- Options:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+
+*** move window <left, right, up, down>
+
+Moves position of the active window in the target direction.
+
+#+begin_example
+Move MangoWM window in direction DIR
+#+end_example
+
+- Options:
+  - left
+  - right
+  - up
+  - down
+
+*** window focus <next, left, right, up, down>
+
+Switches window focus in the specified direction or stack state.
+
+#+begin_example
+Switch MangoWM window focus in direction DIR
+#+end_example
+
+- Options:
+  - next
+  - left
+  - right
+  - up
+  - down
+
+*** resize <left, right, up, down>
+
+Resizes the active window dimensions along the chosen directional axis.
+
+#+begin_example
+Resize MangoWM window in direction DIR
+#+end_example
+
+- Options:
+  - left
+  - right
+  - up
+  - down
+
+*** move window to monitor
+**** monitor left
+
+Moves the active window to the left monitor.
+
+#+begin_example
+Move MangoWM window to the left monitor
+#+end_example
+
+**** monitor right
+
+Moves the active window to the right monitor.
+
+#+begin_example
+Move MangoWM window to the right monitor
+#+end_example
+
+*** monitor cursor navigation
+**** cursor left
+
+Moves the mouse cursor focus to the left monitor.
+
+#+begin_example
+Move cursor to the left monitor
+#+end_example
+
+**** cursor right
+
+Moves the mouse cursor focus to the right monitor.
+
+#+begin_example
+Move cursor to the left monitor
+#+end_example
+
+*** window commands
+**** full screen
+
+Toggles fullscreen mode for focused client.
+
+#+begin_example
+Toggle fullscreen state of the focused MangoWM window
+#+end_example
+
+**** floating
+
+Toggles floating window state for focused client.
+
+#+begin_example
+Toggle floating state of the focused MangoWM window
+#+end_example
+
+**** global
+
+Pins or unpins the focused client across all workspaces.
+
+#+begin_example
+Toggle pinning MangoWM window to all workspaces
+#+end_example
+
+**** minimize
+
+Minimizes focused client window.
+
+#+begin_example
+Minimize MangoWM window
+#+end_example
+
+**** restore
+
+Restores last minimized window.
+
+#+begin_example
+Restore minimized MangoWM window
+#+end_example
+
+**** maximize
+
+Toggles maximized screen state.
+
+#+begin_example
+Maximize MangoWM window
+#+end_example
+
+**** kill window
+
+Closes/kills the active client window.
+
+#+begin_example
+Close the focused MangoWM window
+#+end_example
+
+**** focus last
+
+Refocuses the previously active window.
+
+#+begin_example
+Focus the previously active MangoWM window
+#+end_example
+
+**** scratch pad
+
+Toggles visibility of the dropdown scratchpad window.
+
+#+begin_example
+Toggle scratchpad
+#+end_example
+
+*** workspace comboview <Numbers>
+
+Combines and views up to 4 tags/workspaces simultaneously.
+
+#+begin_example
+combo <N1> [and <N2>] [and <N3>] [and <N4>]
+#+end_example
+
+- Options for tags (N1..N4):
+  - one (1)
+  - two (2)
+  - three (3)
+  - four (4)
+  - five (5)
+  - six (6)
+  - seven (7)
+  - eight (8)
+  - nine (9)
+
+*** workspace navigation and master controls
+**** previous workspace
+
+Navigates to the adjacent workspace on the left.
+
+#+begin_example
+View the previous MangoWM workspace
+#+end_example
+
+**** next workspace
+
+Navigates to the adjacent workspace on the right.
+
+#+begin_example
+View the next MangoWM workspace
+#+end_example
+
+**** previous occupied workspace
+
+Navigates to the previous workspace on the left that contains active windows.
+
+#+begin_example
+View the previous occupied MangoWM workspace
+#+end_example
+
+**** next occupied workspace
+
+Navigates to the next workspace on the right that contains active windows.
+
+#+begin_example
+View the next occupied MangoWM workspace
+#+end_example
+
+**** zoom
+
+Swaps the focused window with the master area window.
+
+#+begin_example
+Swap the focused MangoWM window with the master window
+#+end_example
+
+*** exchange <left, right, up, down>
+
+Swaps the focused window position with its neighbor in the target direction.
+
+#+begin_example
+MangoWM swap the focused window with its neighbor in direction
+#+end_example
+
+- Options:
+  - left
+  - right
+  - up
+  - down
+
+*** jump mode
+
+Toggles overview / jump mode in MangoWM.
+
+#+begin_example
+Jump Mode for MangoWM
+#+end_example
+
+** shell commands
+**** invidious clipboard
+
+Grabs YouTube URL from system clipboard, rewrites it to local Invidious server, and streams via MPV
+
+#+begin_example
+invidious play url from clipboard
+#+end_example
+
+**** mpv clipboard
+
+Takes the video URL currently stored on the system clipboard and plays or queues it in MPV[cite: 9].
+
+#+begin_example
+mpv play url from clipboard
+#+end_example
+
+**** pinch
+
+Pastes clipboard contents to MPD socket using ~pinch~ script[cite: 9].
+
+#+begin_example
+Pinch send url from clipboard to mpd
+#+end_example
+
+**** screenshot laptop
+
+Takes a full screenshot of the laptop display (eDP-1) via grim
+
+#+begin_example
+Screenshot laptop
+#+end_example
+
+**** screenshot monitor
+
+Takes a full screenshot of the external monitor display (DP-3) via grim
+
+#+begin_example
+screenshot monitor
+#+end_example
