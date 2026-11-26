@@ -507,6 +507,39 @@ Widens the narrowed buffer back to display the full file content (~widen~).
 Widen subtree
 #+end_example
 
+*** org tree slide mode
+**** slide mode
+
+Opens org tree slide mode
+
+#+begin_example
+org tree slide mode
+#+end_example
+
+**** slide content
+
+Show org tree slide document contents
+
+#+begin_example
+org tree slide content
+#+end_example
+
+**** next slide
+
+Org tree mode next slide
+
+#+begin_example
+org tree next slide
+#+end_example
+
+**** previous slide
+
+Org tree mode previous slide
+
+#+begin_example
+org tree previous slide
+#+end_example
+
 *** tab commands
 **** new tab
 
