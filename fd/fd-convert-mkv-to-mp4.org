@@ -1,0 +1,8 @@
+#+STARTUP: content
+* fd convert mkv to mp4
+
+convert mkv to mp4 using stream copy and with just mp4 extension
+
+#+begin_src sh
+fd -e mkv -x ffmpeg -i {} -c copy {.}.mp4
+#+end_src
