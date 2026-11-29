@@ -287,24 +287,53 @@ use whisper-server
 
 
 ;; ----------------------------------------------------------------------------------
-;; run commands or insert text
+;; whisper phony commands and dictation
 ;; ----------------------------------------------------------------------------------
 
 (with-eval-after-load 'whisper
-  (setq whisper-insert-text-at-point
-        '(speech-input-phony-process
-          insert)))
 
+  (defvar sacha-whisper-current-mode 'command
+    "Active whisper mode: either 'command or 'dictation.")
 
-;; ----------------------------------------------------------------------------------
-;; Bind C-z globally to whisper-run, overriding Evil mode's default binding
-;; ----------------------------------------------------------------------------------
+  ;; dictation mode clean text
+  (defun sacha-whisper-dictation-processor (text)
+    "Trim leading/trailing whitespace and explicitly insert the text."
+    (let ((clean-text (string-trim text "[ \t\n\r]+" nil)))
+      (when (> (length clean-text) 0)
+        (insert clean-text))))
 
-(with-eval-after-load 'evil
-  (define-key evil-normal-state-map (kbd "C-z") 'whisper-run)
-  (define-key evil-insert-state-map (kbd "C-z") 'whisper-run)
-  (define-key evil-visual-state-map (kbd "C-z") 'whisper-run)
-  (define-key evil-motion-state-map (kbd "C-z") 'whisper-run))
+  ;; sacha-whisper-dispatcher
+  (defun sacha-whisper-dispatcher (text)
+    "Route TEXT based on `sacha-whisper-current-mode'."
+    (if (eq sacha-whisper-current-mode 'dictation)
+        (sacha-whisper-dictation-processor text)
+      (speech-input-phony-process text)))
+
+  ;; Set the global handler
+  (setq whisper-insert-text-at-point #'sacha-whisper-dispatcher)
+
+  ;; command mode
+  (defun sacha-whisper-command-mode (arg)
+      "Run Whisper in command mode."
+      (interactive "P")
+      (setq sacha-whisper-current-mode 'command)
+      (whisper-run arg))
+
+  ;; dictation mode
+  (defun sacha-whisper-dictation-mode (arg)
+    "Run Whisper in pure dictation mode."
+    (interactive "P")
+    (setq sacha-whisper-current-mode 'dictation)
+    (whisper-run arg)))
+
+  ;; override evil control z to use for whisper-run
+  (with-eval-after-load 'evil
+    (dolist (map (list evil-normal-state-map evil-insert-state-map
+                       evil-visual-state-map evil-motion-state-map))
+      (define-key map (kbd "C-z") #'sacha-whisper-command-mode)))
+
+  ;; dictation mode
+  (global-set-key (kbd "C-`") 'sacha-whisper-dictation-mode)
 
 
 ;; ----------------------------------------------------------------------------------
