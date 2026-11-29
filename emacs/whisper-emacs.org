@@ -337,33 +337,243 @@ use whisper-server
 
 
 ;; ----------------------------------------------------------------------------------
-;; display recording icons in the buffer
+;; mangobar
 ;; ----------------------------------------------------------------------------------
 
-(defvar whisper--current-overlay nil
-  "Overlay to show whisper status at point.")
+(defvar my/mangobar-whisper-last-cmd ""
+  "Last executed phony command text shown in mangobar.")
 
-(advice-add 'whisper--setup-mode-line :override
-  (lambda (command phase)
-    (when whisper-show-progress-in-mode-line
-      (with-current-buffer (or whisper--point-buffer (current-buffer))
-        (if (eq command :show)
-            (let ((pos (point)))
-              (when (and whisper--current-overlay
-                         (overlay-buffer whisper--current-overlay))
-                (delete-overlay whisper--current-overlay))
-              (setq whisper--current-overlay (make-overlay pos pos))
-              (let* ((ind (whisper--mode-line-indicator phase))
-                     (ind-string (cond
-                                   ((stringp ind) ind)
-                                   ((eq (car-safe ind) :eval) (eval (nth 1 ind)))
-                                   (t ""))))
-                ;; Removed the leading space inside the concat
-                (overlay-put whisper--current-overlay 'after-string
-                             (concat ind-string " "))))
-          (when whisper--current-overlay
-            (delete-overlay whisper--current-overlay)
-            (setq whisper--current-overlay nil)))))))
+(defvar my/mangobar-whisper-signal 75
+  "FreeBSD real-time signal number for custom/whisper (SIGRTMIN 65 + 10).")
+
+(defvar my/mangobar-whisper-clear-delay 2.0
+  "Seconds to wait after displaying a command before clearing mangobar.")
+
+(defvar my/mangobar-whisper--clear-timer nil
+  "Active timer scheduled to clear `custom/whisper' in mangobar.")
+
+(defun my/mangobar-whisper--signal-arg ()
+  "Return `-<signal>' argument string for `pkill' on FreeBSD."
+  (if (stringp my/mangobar-whisper-signal)
+      my/mangobar-whisper-signal
+    (format "-%d" my/mangobar-whisper-signal)))
+
+(defun my/mangobar-whisper--cancel-clear-timer ()
+  "Cancel any pending timer that clears `custom/whisper'."
+  (when (timerp my/mangobar-whisper--clear-timer)
+    (cancel-timer my/mangobar-whisper--clear-timer)
+    (setq my/mangobar-whisper--clear-timer nil)))
+
+(defun my/mangobar-whisper-write (text)
+  "Write TEXT to `/tmp/whisper-status` and signal `mangobar`."
+  (with-temp-file "/tmp/whisper-status"
+    (insert (or text "") "\n"))
+  (call-process "pkill" nil 0 nil (my/mangobar-whisper--signal-arg) "mangobar"))
+
+(defun my/mangobar-whisper-clear (&rest _)
+  "Clear `/tmp/whisper-status` and refresh `mangobar`."
+  (my/mangobar-whisper--cancel-clear-timer)
+  (setq my/mangobar-whisper-last-cmd "")
+  (my/mangobar-whisper-write ""))
+
+(defun my/mangobar-whisper--schedule-clear ()
+  "Schedule clearing `/tmp/whisper-status` after `my/mangobar-whisper-clear-delay'."
+  (my/mangobar-whisper--cancel-clear-timer)
+  (setq my/mangobar-whisper--clear-timer
+        (run-at-time my/mangobar-whisper-clear-delay nil #'my/mangobar-whisper-clear)))
+
+(defun my/mangobar-whisper-command-mode-p ()
+  "Return non-nil when Whisper is in phony command mode."
+  (and (boundp 'sacha-whisper-current-mode)
+       (eq sacha-whisper-current-mode 'command)))
+
+(defun my/mangobar-whisper-set-recording (&rest _)
+  "Show recording indicator in mangobar when in command mode."
+  (my/mangobar-whisper--cancel-clear-timer)
+  (when (my/mangobar-whisper-command-mode-p)
+    (my/mangobar-whisper-write " REC")))
+
+(defun my/mangobar-whisper-after-phony (orig-fun sentence)
+  "Update mangobar with the executed command text when `sacha-phony-evaluate' succeeds."
+  (let ((result (funcall orig-fun sentence)))
+    (if (my/mangobar-whisper-command-mode-p)
+        (progn
+          (setq my/mangobar-whisper-last-cmd (string-trim (format "%s" sentence)))
+          (my/mangobar-whisper-write
+           (format " %s" my/mangobar-whisper-last-cmd))
+          (my/mangobar-whisper--schedule-clear))
+      (my/mangobar-whisper-clear))
+    result))
+
+(with-eval-after-load 'whisper
+  (my/mangobar-whisper-clear)
+  (add-hook 'whisper-before-transcription-hook #'my/mangobar-whisper-set-recording)
+  (when (boundp 'whisper-after-transcription-hook)
+    (add-hook 'whisper-after-transcription-hook #'my/mangobar-whisper-clear)))
+
+(with-eval-after-load 'phony-speech-commands
+  (advice-add 'sacha-phony-evaluate :around #'my/mangobar-whisper-after-phony))
+#+end_src
+
+** mangobar
+*** config.jsonc
+
+#+begin_src json
+// mangobar config (JSONC).
+{
+    "layer": "top",
+    "height": 30,
+    "buffer-scale": 1,
+    "modules-left": [
+        "workspaces",
+        "layout",
+        "window"
+    ],
+    "modules-center": [],
+    "modules-right": [
+        "custom/whisper",
+        "hideclients",
+        "tray",
+        "clock#time",
+    ],
+    "custom/whisper": {
+        "exec": "cat /tmp/whisper-status",
+        "interval": 0,
+        "signal": 10,
+        "format": "{}"
+    },
+    "workspaces": {
+        "hide-empty": true,
+        "overview-label": "OVERVIEW",
+        "on-click": "activate",
+        "on-click-right": "toggle"
+    },
+    "layout": {
+        "format": "[{}]"
+    },
+    "window": {
+        "format": "{}"
+    },
+    "hideclients": {
+        "format": " {}"
+    },
+    "clock#time": {
+        "format": "{:L%H:%M}"
+    },
+    "tray": {
+        "icon-size": 25,
+        "spacing": 10
+    },
+}
+#+end_src
+
+*** style.css
+
+#+begin_src css
+/* =========================================================
+ * mangobar style - dwlb / dwl classic theme
+ * ========================================================= */
+
+ {
+    font-family: "Noto Sans Mono";
+    font-size: 16px;
+    font-weight: bold;
+    color: #bbbbbb;
+    background-color: #222222;
+    padding: 0px 8px;
+    margin: 0px 0px;
+    border-radius: 0px;
+}
+
+#bar {
+    background-color: #222222;
+    margin: 0px;
+    padding: 0px;
+}
+
+#bar.sel {
+    background-color: #222222;
+}
+
+#tags {
+    padding: 0px 8px;
+    margin: 0px;
+    background-color: #222222;
+}
+
+#tags.active {
+    background-color: #005577;
+    color: #eeeeee;
+}
+
+#tags.occupied {
+    background-color: #222222;
+    color: #bbbbbb;
+}
+
+#tags.urgent {
+    background-color: #ff0000;
+    color: #ffffff;
+}
+
+#tags.empty {
+    background-color: #222222;
+    color: #555555;
+}
+
+/* Overview mode */
+#overview {
+    background-color: #005577;
+    color: #eeeeee;
+}
+
+/* Layout symbol */
+#layout {
+    padding: 0px 8px;
+    background-color: #222222;
+    color: #bbbbbb;
+    min-width: 24px;
+}
+
+/* Window title */
+#title {
+    background-color: #222222;
+    color: #eeeeee;
+}
+
+
+/* Right-side modules */
+#clock {
+    background-color: #222222;
+    color: #bbbbbb;
+}
+
+#hideclients {
+    background-color: #222222;
+    color: #bbbbbb;
+}
+
+#tray {
+    background-color: #222222;
+    padding: 0px 8px;
+}
+
+menu {
+    background-color: #222222;
+    border: 1px solid #444444;
+    border-radius: 0px;
+    font-size: 14px;
+}
+
+menuitem {
+    color: #bbbbbb;
+    background-color: #222222;
+}
+
+menuitem:hover {
+    color: #eeeeee;
+    background-color: #005577;
+}
 #+end_src
 
 ** lisp 
