@@ -50,6 +50,14 @@ Switches the current window directly to the ~*Messages*~ buffer.
 Message buffer
 #+end_example
 
+**** scratch buffer
+
+Switch to the scratch buffer
+
+#+begin_example
+Scratch buffer
+#+end_example
+
 *** window commands
 **** other window
 
