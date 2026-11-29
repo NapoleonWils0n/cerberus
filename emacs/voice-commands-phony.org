@@ -2,7 +2,7 @@
 * voice commands phony
 ** emacs
 *** buffer commands
-**** save
+**** save buffer
 
 Saves the current buffer to its associated file on disk.
 
@@ -10,12 +10,12 @@ Saves the current buffer to its associated file on disk.
 Save current buffer
 #+end_example
 
-**** close
+**** kill buffer
 
 Kills the currently active buffer.
 
 #+begin_example
-Close current buffer
+Kill current buffer
 #+end_example
 
 **** mark buffer
