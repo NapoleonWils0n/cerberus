@@ -820,7 +820,7 @@ Switch to MangoWM workspace 1..9
   - 8
   - 9
 
-*** move window to workspace <1..9>
+*** move to workspace <1..9>
 
 Moves the focused window to workspace N.
 
@@ -839,7 +839,7 @@ Move MangoWM window to workspace 1..9
   - 8
   - 9
 
-*** move window <left, right, up, down>
+*** move <left, right, up, down>
 
 Moves position of the active window in the target direction.
 
@@ -853,7 +853,7 @@ Move MangoWM window in direction DIR
   - up
   - down
 
-*** window focus <next, left, right, up, down>
+*** focus <next, left, right, up, down>
 
 Switches window focus in the specified direction or stack state.
 
@@ -989,7 +989,7 @@ Toggles visibility of the dropdown scratchpad window.
 Toggle scratchpad
 #+end_example
 
-*** workspace comboview <Numbers>
+*** combo <Numbers>
 
 Combines and views up to 4 tags/workspaces simultaneously.
 
