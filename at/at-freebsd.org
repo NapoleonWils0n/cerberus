@@ -1,0 +1,30 @@
+#+STARTUP: showall
+* at freebsd
+** at allow user
+
+On Freebsd you need to allow you user to run the at command
+
+By adding your user name to the at.allow file which can be done like this
+
+#+begin_src sh
+echo "$USER" | doas tee /var/at/at.allow
+#+end_src
+
+** man at page
+
+The man page for at on Freebsd explains that it uses cron every 5 minutes to check the at queue 
+
+#+begin_src sh
+man at
+#+end_src
+
+#+begin_example
+IMPLEMENTATION NOTES
+     Note that at is implemented through the cron(8) daemon by calling
+     atrun(8) every five minutes.  This implies that the granularity of at
+     might not be optimal for every deployment.  If a finer granularity is
+     desired, the /etc/cron.d/at file can be edited and will be read by the
+     system crontab, from which the SHELL and PATH environment variables are
+     inherited.
+#+end_example
+
