@@ -1,0 +1,6 @@
+#+STARTUP: showall
+* at schedule commands on the command line
+
+#+begin_src sh
+echo mpv 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' | at 14:05
+#+end_src
