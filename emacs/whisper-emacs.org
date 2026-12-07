@@ -22,6 +22,35 @@ Sacha Chua's youtube video
 
 [[https://www.youtube.com/watch?v=LtfxMFW0574]]
 
+Silero
+[[https://github.com/snakers4/silero-vad]]
+
+[[https://sachachua.com/blog/2026/01/queue-multiple-transcriptions-with-whisper-el-speech-recognition/]]
+
+[[https://sachachua.com/blog/2026/01/using-silero-voice-activity-detection-to-automatically-queue-multiple-transcriptions-with-natrys-whisper-el/]]
+
+** packages for silero
+
+#+begin_src sh
+doas pkg install py312-onnxruntime py312-soundfile py312-numpy
+#+end_src
+
+py312-numpy used by Imath and is a dependency
+
+** silero model download 
+
+#+begin_src sh
+curl -L -o silero_vad.onnx https://github.com/snakers4/silero-vad/raw/master/src/silero_vad/data/silero_vad.onnx
+#+end_src
+
+#+begin_src sh
+mkdir -p ~/.local/share/silero
+#+end_src
+
+#+begin_src sh
+cp silero_vad.onnx ~/.local/share/silero
+#+end_src
+
 ** whisper.el set up 
 
 #+begin_src sh

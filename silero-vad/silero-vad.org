@@ -2,13 +2,34 @@
 * silero vad freebsd
 ** resources
 
+whisper.cpp
+
+[[https://github.com/ggml-org/whisper.cpp]]
+
+Whisper-Cpp build with Vulkan
+
+[[https://github.com/NapoleonWils0n/cerberus/blob/master/whisper-cpp/whisper-cpp-vulkan-freebsd.org]]
+
+Sacha Chua's fork of whisper.el
+
+[[https://github.com/sachac/whisper.el]]
+
+Sacha Chua's blog post
+
+[[https://sachachua.com/blog/2026/01/using-whisper-el-to-capture-text-to-speech-in-emacs/]]
+
+Sacha Chua's youtube video
+
+[[https://www.youtube.com/watch?v=LtfxMFW0574]]
+
+Silero
 [[https://github.com/snakers4/silero-vad]]
 
 [[https://sachachua.com/blog/2026/01/queue-multiple-transcriptions-with-whisper-el-speech-recognition/]]
 
 [[https://sachachua.com/blog/2026/01/using-silero-voice-activity-detection-to-automatically-queue-multiple-transcriptions-with-natrys-whisper-el/]]
 
-** packages
+** packages for silero
 
 #+begin_src sh
 doas pkg install py312-onnxruntime py312-soundfile py312-numpy
@@ -16,7 +37,7 @@ doas pkg install py312-onnxruntime py312-soundfile py312-numpy
 
 py312-numpy used by Imath and is a dependency
 
-** model download 
+** silero model download 
 
 #+begin_src sh
 curl -L -o silero_vad.onnx https://github.com/snakers4/silero-vad/raw/master/src/silero_vad/data/silero_vad.onnx
@@ -30,303 +51,546 @@ mkdir -p ~/.local/share/silero
 cp silero_vad.onnx ~/.local/share/silero
 #+end_src
 
-** speech-input-vad.el
+** whisper.el set up 
 
-#+begin_src emacs-lisp
-;;; speech-input-vad.el --- Silero voice activity detection  -*- lexical-binding: t; -*-
-
-;; Copyright (C) 2026  Sacha Chua
-
-;; Author: Sacha Chua <sacha@sachachua.com>
-;; Keywords: multimedia
-
-;; This program is free software; you can redistribute it and/or modify
-;; it under the terms of the GNU General Public License as published by
-;; the Free Software Foundation, either version 3 of the License, or
-;; (at your option) any later version.
-
-;; This program is distributed in the hope that it will be useful,
-;; but WITHOUT ANY WARRANTY; without even the implied warranty of
-;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-;; GNU General Public License for more details.
-
-;; You should have received a copy of the GNU General Public License
-;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
-
-;;; Commentary:
-
-;;
-
-;;; Code:
-
-(defvar speech-input-vad-events-process nil)
-(defvar speech-input-vad-events-dir (file-name-directory (or load-file-name (buffer-file-name))))
-(defvar speech-input-vad-events-command
-  `("python3"
-    ,(expand-file-name "vad-events.py" speech-input-vad-events-dir)))
-
-(defvar speech-input-vad-on-end-functions nil)
-(defvar speech-input-vad-on-start-functions nil)
-(defvar speech-input-vad-debug nil "Non-nil means display a message on start and end.")
-
-(defun speech-input-vad-toggle-debug ()
-  "Toggle `speech-input-vad-debug'."
-  (interactive)
-  (setq speech-input-vad-debug (not speech-input-vad-debug))
-  (message (if speech-input-vad-debug
-               "Debugging VAD."
-             "Stopped debugging VAD.")))
-
-(defun speech-input-vad-events-filter (proc string)
-  (cond
-   ((string-match "^START" string)
-    (when speech-input-vad-debug (message "speech start"))
-    (run-hooks 'speech-input-vad-on-start-functions))
-   ((string-match "^END" string)
-    (when speech-input-vad-debug (message "speech stop"))
-    (run-hooks 'speech-input-vad-on-end-functions))))
-
-;;;###autoload
-(defun speech-input-vad-start ()
-  "Start the process if it's not already running."
-  (interactive)
-  (unless (process-live-p speech-input-vad-events-process)
-    (let ((process-environment
-           (cons "AUDIODEV=/dev/dsp3" process-environment)))
-      (setq speech-input-vad-events-process
-            (make-process
-             :name "vad-events"
-             :command speech-input-vad-events-command
-             :buffer (get-buffer-create "*vad-events*")
-             :stderr (get-buffer-create "*vad-events-err*")
-             :filter #'speech-input-vad-events-filter)))))
-
-(defun speech-input-vad-stop ()
-  (interactive)
-  (when (process-live-p speech-input-vad-events-process)
-    (kill-process speech-input-vad-events-process)))
-
-(defun speech-input-vad-stop-recording-once ()
-  (remove-hook 'speech-input-vad-on-end-functions 'speech-input-vad-stop-recording-once)
-  (speech-input-stop-recording))
-
-;;;###autoload
-(defun speech-input-vad-record-one-turn (callback &optional filename)
-  "Call CALLBACK with the filename of the recording."
-  (speech-input-vad-start)
-  (add-hook 'speech-input-vad-on-end-functions 'speech-input-vad-stop-recording-once)
-  (speech-input-start-recording callback filename))
-
-
-(provide 'speech-input-vad)
-;;; speech-input-vad.el ends here
+#+begin_src sh
+mkdir -p ~/video/whisper
 #+end_src
 
-** silero-vad.el
+*** whisper.cpp clone git repository
+
+#+begin_src sh
+git clone https://github.com/ggml-org/whisper.cpp.git
+#+end_src
+
+**** Freebsd cmake install
+
+#+begin_src sh
+doas pkg install cmake
+#+end_src
+
+**** Linux install cmake and other packages
+
+#+begin_src sh
+sudo apt install git cmake build-essential libvulkan-dev glslang-dev glslang-tools
+#+end_src
+
+**** build
+***** change into the git repo
+
+#+begin_src sh
+cd whisper.cpp
+#+end_src
+
+***** create a directory for spirv
+
+#+begin_src sh
+mkdir -p ./external/spirv/unified1/
+#+end_src
+
+***** fetch spirv.hpp
+
+Freebsd
+
+#+begin_src sh
+fetch -o ./external/spirv/unified1/spirv.hpp https://raw.githubusercontent.com/KhronosGroup/SPIRV-Headers/main/include/spirv/unified1/spirv.hpp
+#+end_src
+
+Linux
+
+#+begin_src sh
+curl -o ./external/spirv/unified1/spirv.hpp https://raw.githubusercontent.com/KhronosGroup/SPIRV-Headers/main/include/spirv/unified1/spirv.hpp
+#+end_src
+
+***** remove the build directory if it exists
+
+#+begin_src sh
+rm -rf build
+#+end_src
+
+***** Freebsd build whisper-cpp with vulkan
+
+Configure CMake to build static libraries
+
+#+begin_src sh
+cmake -B build \
+  -DGGML_VULKAN=ON \
+  -DBUILD_SHARED_LIBS=OFF \
+  -DWHISPER_ALL_EXTRAS=ON \
+  -DCMAKE_CXX_FLAGS="-I$(pwd)/external"
+#+end_src
+
+Build the binary (adjust -j for your CPU cores)
+
+#+begin_src sh
+cmake --build build -j$(sysctl -n hw.ncpu) --config Release
+#+end_src
+
+***** Linux build whisper-cpp with vulkan
+
+Configure CMake to build static libraries
+
+#+begin_src sh
+cmake -B build \
+      -DGGML_VULKAN=1 \
+      -DWHISPER_BUILD_TESTS=OFF \
+      -DBUILD_SHARED_LIBS=OFF \
+      -DCMAKE_BUILD_TYPE=Release
+#+end_src
+
+Build the binary (adjust -j for your CPU cores)
+
+#+begin_src sh
+cmake --build build -j$(nprocs) --config Release
+#+end_src
+
+***** install to whisper-cli to ~/bin
+
+#+begin_src sh
+cp build/bin/whisper-cli ~/bin/
+#+end_src
+
+***** install to whisper-server to ~/bin
+
+#+begin_src sh
+cp build/bin/whisper-server ~/bin/
+#+end_src
+
+*** download the models
+**** create the whisper-models directory
+
+#+begin_src sh
+mkdir -p ~/.local/share/whisper-models
+#+end_src
+
+**** small-en
+
+#+begin_src sh
+./models/download-ggml-model.sh small.en
+#+end_src
+
+copy the model into the whisper-models directory
+
+#+begin_src sh
+cp models/ggml-small.en.bin ~/.local/share/whisper-models/
+#+end_src
+
+** whisper.el code
+
+#+begin_example
+~/.config/emacs/init.el
+#+end_example
+
+use whisper-server
 
 #+begin_src emacs-lisp
-;;; -*- lexical-binding: t; -*-
-
 ;; ----------------------------------------------------------------------------------
-;; VAD Handlers
+;; whisper-cpp
 ;; ----------------------------------------------------------------------------------
 
-(defun my-sacha-vad-start-handler ()
-  "Automatically start whisper recording when speech begins, unless already busy."
-  (unless (or (whisper-recording-p) 
-              (whisper-transcribing-p)
-              (get-process "whisper-recording"))
-    (when (fboundp 'my-whisper-set-temp-filename)
-      (my-whisper-set-temp-filename))
-    (setq sacha-whisper-current-mode 'command)
-    (whisper-run)))
+;; clone the whisper repository
+;; mkdir -p ~/git/emacs
+;; cd ~/git/emacs
+;; git clone https://github.com/sachac/whisper.el.git
 
-(defun my-sacha-vad-end-handler ()
-  "Automatically queue and continue when speech pauses."
-  (when (whisper-recording-p)
-    (my-whisper-continue)))
+(use-package whisper
+  ;; Leverage the built-in package-vc features to clone the exact fork branch
+  :load-path "~/git/emacs/whisper.el"
+  :config
+  (setq whisper-install-whispercpp nil)
+  (setq whisper-model "small")
+  (setq whisper-language "en")
+  (setq whisper-return-cursor-to-start nil)
+  ;; Explicitly tell ffmpeg to use the Open Sound System driver for FreeBSD
+  (setq whisper--ffmpeg-input-format "oss")
+  ;; Point to your primary system microphone device (usually /dev/dsp)
+  (setq whisper--ffmpeg-input-device "/dev/dsp3")
 
-(with-eval-after-load 'speech-input-vad
-  (add-hook 'speech-input-vad-on-start-functions #'my-sacha-vad-start-handler)
-  (add-hook 'speech-input-vad-on-end-functions #'my-sacha-vad-end-handler))
+  ;; set the recording directory
+  (defvar my-whisper-dir (expand-file-name "/tmp/whisper/"))
+
+  ;; whisper url format
+  (defvar my-whisper-url-format "http://127.0.0.1:8642/inference")
+
+  (defun my-whisper-set-temp-filename ()
+    "Generate a unique timestamped filename inside the custom archive folder."
+    ;; Create the directory dynamically if it doesn't exist yet (nil parents=t)
+    (unless (file-directory-p my-whisper-dir)
+      (make-directory my-whisper-dir t))
+    (setq whisper--temp-file (expand-file-name
+                              (format-time-string "%Y-%m-%d-%H-%M-%S.wav")
+                              my-whisper-dir)))
+
+  ;; execute whisper-before-transcription-hook with with-eval-after-load
+  (setq whisper-before-transcription-hook nil)
+
+  ;; ffmpeg command
+  (defun whisper--record-command (output-file)
+      "Produces FFmpeg command to run with RNNoise and audio enhancement filters."
+      (unless (executable-find "ffmpeg")
+        (error "Needs FFmpeg to record audio"))
+      (unless (or whisper--ffmpeg-input-file whisper--ffmpeg-input-format)
+        (error "Set a suitable value for whisper--ffmpeg-input-format"))
+      (unless (or whisper--ffmpeg-input-file whisper--ffmpeg-input-device)
+        (error "Set a suitable value for whisper--ffmpeg-input-device"))
+  
+      `("ffmpeg"
+        "-hide_banner"
+        ,@(unless whisper--ffmpeg-input-file
+            (list "-f" whisper--ffmpeg-input-format))
+        "-i" ,(or whisper--ffmpeg-input-file whisper--ffmpeg-input-device)
+        ,@(when (and (not whisper--ffmpeg-input-file) whisper-recording-timeout)
+            (list "-t" (number-to-string whisper-recording-timeout)))
+        "-ar" "16000"
+        "-y" ,output-file))
 
 
-;;(speech-input-vad-start)
+(defun whisper--find-whispercpp-server ()
+    (expand-file-name "~/bin/whisper-server"))
+
+(defun whisper--model-file (&rest _)
+    (expand-file-name "~/.local/share/whisper-models/ggml-small.en.bin"))
+
+(setq whisper-server-mode 'local)) ;; whisper use package end
+
 
 ;; ----------------------------------------------------------------------------------
-;; Queue Core & Controls
+;; set whisper output directory
 ;; ----------------------------------------------------------------------------------
 
-(defvar my-whisper--queue nil)
-(defvar-local my-whisper--queue-item nil)
+(with-eval-after-load 'whisper
+  (add-hook 'whisper-before-transcription-hook #'my-whisper-set-temp-filename))
 
-(defun my-whisper-continue (&optional arg)
-  "Send what we've got so far for transcription and then continue recording."
-  (interactive "P")
+
+;; ----------------------------------------------------------------------------------
+;; whisper phony commands and dictation
+;; ----------------------------------------------------------------------------------
+
+(with-eval-after-load 'whisper
+
+  (defvar sacha-whisper-current-mode 'command
+    "Active whisper mode: either 'command or 'dictation.")
+
+  ;; dictation mode clean text
+  (defun sacha-whisper-dictation-processor (text)
+    "Trim leading/trailing whitespace and explicitly insert the text."
+    (let ((clean-text (string-trim text "[ \t\n\r]+" nil)))
+      (when (> (length clean-text) 0)
+        (insert clean-text))))
+
+  ;; sacha-whisper-dispatcher
+  (defun sacha-whisper-dispatcher (text)
+    "Route TEXT based on `sacha-whisper-current-mode'."
+    (if (eq sacha-whisper-current-mode 'dictation)
+        (sacha-whisper-dictation-processor text)
+      (condition-case nil
+          (speech-input-phony-process text)
+        (sacha-phony-not-parsed ""))
+      ""))
+
+  ;; Set the global handler
+  (setq whisper-insert-text-at-point #'sacha-whisper-dispatcher)
+
+  ;; command mode
+  (defun sacha-whisper-command-mode (arg)
+      "Run Whisper in command mode."
+      (interactive "P")
+      (setq sacha-whisper-current-mode 'command)
+      (whisper-run arg))
+
+  ;; dictation mode
+  (defun sacha-whisper-dictation-mode (arg)
+    "Run Whisper in pure dictation mode."
+    (interactive "P")
+    (setq sacha-whisper-current-mode 'dictation)
+    (whisper-run arg)))
+
+  ;; toggle between command and dictation mode
+  (defun my/whisper-toggle-mode ()
+    "Toggle `sacha-whisper-current-mode' between 'command and 'dictation."
+    (interactive)
+    (setq sacha-whisper-current-mode
+          (if (eq sacha-whisper-current-mode 'dictation)
+              'command
+            'dictation))
+    (message "Whisper mode: %s" sacha-whisper-current-mode))
+
+ ;; override evil control z to use toggling command and dictation modes
+ (with-eval-after-load 'evil
+   (dolist (map (list evil-normal-state-map evil-insert-state-map
+                      evil-visual-state-map evil-motion-state-map))
+     (define-key map (kbd "C-z") #'my/whisper-toggle-mode)))
+
+
+;; ----------------------------------------------------------------------------------
+;; speech detection - vad
+;; ----------------------------------------------------------------------------------
+
+;; speech-input-vad
+(require 'speech-input-vad)
+
+;; silero-vad
+(require 'silero-vad)
+
+;; whisper and vad start
+(defun my-start-voice-control ()
+  "Explicitly start the Whisper server and Silero VAD on demand."
+  (interactive)
   (require 'whisper)
-  (if arg
-      (my-whisper-done)
-    (setq whisper--marker (point-marker) whisper--point-buffer (current-buffer))
-    (when (process-live-p whisper--recording-process)
-      (unless (string= (plist-get (car (last my-whisper--queue)) :file)
-                       whisper--temp-file)
-        (add-to-list 'my-whisper--queue
-                     (list :file whisper--temp-file
-                           :buffer (format "*result: %s*" (file-name-base whisper--temp-file)))
-                     t))
-      (set-process-sentinel whisper--recording-process
-                            (lambda (_process _event)
-                              (my-whisper-process-queue)))
-      (interrupt-process whisper--recording-process))
-    (run-hooks 'whisper-before-transcription-hook)
-    (whisper--setup-mode-line :show 'recording)
-    (whisper--record-audio)))
-
-(defun my-whisper-done ()
-  (interactive)
-  (when (process-live-p whisper--recording-process)
-    (add-to-list 'my-whisper--queue
-                 (list :file whisper--temp-file
-                       :buffer (format "*result: %s*" (file-name-base whisper--temp-file)))
-                 t)
-    (set-process-sentinel whisper--recording-process
-                          (lambda (_process _event)
-                            (my-whisper-process-queue)))
-    (whisper--setup-mode-line :hide 'recording)
-    (interrupt-process whisper--recording-process)))
-
-(defun my-whisper-discard ()
-  "Ignore the previous recording."
-  (interactive)
-  (when (process-live-p whisper--recording-process)
-    (set-process-sentinel whisper--recording-process
-                          (lambda (_process _event)
-                            (when (file-exists-p whisper--temp-file)
-                              (delete-file whisper--temp-file))
-                            (my-whisper-process-queue)))
-    (interrupt-process whisper--recording-process)))
-
-(defun my-whisper-discard-and-continue ()
-  "Ignore the previous recording and continue."
-  (interactive)
-  (if (process-live-p whisper--recording-process)
-      (progn
-        (set-process-sentinel whisper--recording-process
-                              (lambda (_process _event)
-                                (my-whisper-process-queue)
-                                (my-whisper-continue)))
-        (interrupt-process whisper--recording-process))
-    (my-whisper-continue)))
+  ;; 1. Ensure the whisper server process is running
+  (unless (process-live-p (get-process "whisper-server"))
+    (whisper--ensure-server))
+  ;; 2. Set default mode and temp filename
+;;  (setq sacha-whisper-current-mode 'command)
+  (when (fboundp 'my-whisper-set-temp-filename)
+    (my-whisper-set-temp-filename))
+  ;; 3. Start Silero VAD
+  (speech-input-vad-start)
+  (message "Whisper server and VAD started! Ready for voice commands."))
 
 
 ;; ----------------------------------------------------------------------------------
-;; Queue Processing (Sacha Chua's Buffer-Native Pattern)
+;; mangobar
 ;; ----------------------------------------------------------------------------------
 
-(defun my-whisper-process-queue-result ()
-  "Process items in queue that have completed results."
-  (while (and my-whisper--queue (plist-get (car my-whisper--queue) :results))
-    (let* ((o (pop my-whisper--queue))
-           (text (plist-get o :results)))
-      (unless (bound-and-true-p my-whisper-target-markers)
-        (setq whisper--marker (point-marker)
-              whisper--point-buffer (current-buffer)))
-      (when (get-buffer (plist-get o :buffer))
-        (with-current-buffer (plist-get o :buffer)
-          (erase-buffer)
-          (insert text)))
-      ;; Dispatch text to Phony / Dictation
-      (when (fboundp 'sacha-whisper-dispatcher)
-        (sacha-whisper-dispatcher text)))))
+(defvar my/mangobar-whisper-last-cmd ""
+  "Last executed phony command text shown in mangobar.")
 
-(defun my-whisper-process-queue ()
-  "Process pending items in `my-whisper--queue` using curl."
-  (let (o)
-    (while (setq o (seq-find (lambda (item) 
-                               (and (plist-get item :file)
-                                    (not (plist-get item :process))
-                                    (not (plist-get item :results))))
-                             my-whisper--queue))
-      (let* ((headers (list "Content-Type: multipart/form-data"))
-             (params (list (concat "file=@" (plist-get o :file))
-                           "temperature=0.0"
-                           "temperature_inc=0.2"
-                           "response_format=json"
-                           (concat "model=" whisper-model)
-                           (concat "language=" whisper-language)))
-             (url my-whisper-url-format)
-             (command `("curl" "-s" ,url
-                        ,@(mapcan (lambda (h) (list "-H" h)) headers)
-                        ,@(mapcan (lambda (p) (list "-F" p)) params))))
-        
-        ;; Prepare process output buffer
-        (with-current-buffer (get-buffer-create (plist-get o :buffer))
-          (erase-buffer))
-        
-        ;; Start curl process
-        (plist-put
-         o :process
-         (make-process
-          :name "whisper-curl"
-          :command command
-          :buffer (plist-get o :buffer)
-          :coding 'utf-8
-          :sentinel
-          (lambda (process event)
-            (when (string-equal "finished\n" event)
-              (with-current-buffer (process-buffer process)
-                (let ((current my-whisper--queue-item))
-                  (when (and current (get-buffer (plist-get current :buffer)))
-                    (goto-char (point-min))
-                    (let ((parsed (condition-case nil
-                                      (json-parse-buffer)
-                                    (error nil))))
-                      (plist-put current :results
-                                 (or (and (hash-table-p parsed) (gethash "text" parsed))
-                                     (string-trim (buffer-string))
-                                     "(error)")))))))
-            (my-whisper-process-queue-result))))
-        
-        (plist-put o :command (string-join command " "))
-        
-        ;; Set buffer-local item so sentinel finds it in (process-buffer process)
-        (with-current-buffer (process-buffer (plist-get o :process))
-          (setq-local my-whisper--queue-item o))))))
+(defvar my/mangobar-whisper-signal 75
+  "FreeBSD real-time signal number for custom/whisper (SIGRTMIN 65 + 10).")
 
+(defvar my/mangobar-whisper-clear-delay 2.0
+  "Seconds to wait after displaying a command before clearing mangobar.")
 
-;; ----------------------------------------------------------------------------------
-;; Queue Management & Maintenance
-;; ----------------------------------------------------------------------------------
+(defvar my/mangobar-whisper--clear-timer nil
+  "Active timer scheduled to clear `custom/whisper' in mangobar.")
 
-(defun my-whisper-reprocess-queue ()
-  (interactive)
-  (setq whisper--marker (point-marker) whisper--point-buffer (current-buffer))
-  (mapc (lambda (o)
-          (when (process-live-p (plist-get o :process))
-            (kill-process (plist-get o :process)))
-          (when (get-buffer (plist-get o :buffer))
-            (kill-buffer (plist-get o :buffer)))
-          (plist-put o :process nil)
-          (plist-put o :results nil))
-        my-whisper--queue)
-  (my-whisper-process-queue))
+(defun my/mangobar-whisper--signal-arg ()
+  "Return `-<signal>' argument string for `pkill' on FreeBSD."
+  (if (stringp my/mangobar-whisper-signal)
+      my/mangobar-whisper-signal
+    (format "-%d" my/mangobar-whisper-signal)))
 
-(defun my-whisper-clear-queue ()
-  (interactive)
-  (mapc (lambda (o)
-          (when (process-live-p (plist-get o :process))
-            (kill-process (plist-get o :process)))
-          (when (get-buffer (plist-get o :buffer))
-            (kill-buffer (plist-get o :buffer)))
-          (plist-put o :process nil)
-          (plist-put o :results nil))
-        my-whisper--queue)
-  (setq my-whisper--queue nil))
+(defun my/mangobar-whisper--cancel-clear-timer ()
+  "Cancel any pending timer that clears `custom/whisper'."
+  (when (timerp my/mangobar-whisper--clear-timer)
+    (cancel-timer my/mangobar-whisper--clear-timer)
+    (setq my/mangobar-whisper--clear-timer nil)))
 
-(provide 'silero-vad)
+(defun my/mangobar-whisper-write (text)
+  "Write TEXT to `/tmp/whisper-status` and signal `mangobar`."
+  (with-temp-file "/tmp/whisper-status"
+    (insert (or text "") "\n"))
+  (call-process "pkill" nil 0 nil (my/mangobar-whisper--signal-arg) "mangobar"))
+
+(defun my/mangobar-whisper-clear (&rest _)
+  "Clear `/tmp/whisper-status` and refresh `mangobar`."
+  (my/mangobar-whisper--cancel-clear-timer)
+  (setq my/mangobar-whisper-last-cmd "")
+  (my/mangobar-whisper-write ""))
+
+(defun my/mangobar-whisper--schedule-clear ()
+  "Schedule clearing `/tmp/whisper-status` after `my/mangobar-whisper-clear-delay'."
+  (my/mangobar-whisper--cancel-clear-timer)
+  (setq my/mangobar-whisper--clear-timer
+        (run-at-time my/mangobar-whisper-clear-delay nil #'my/mangobar-whisper-clear)))
+
+(defun my/mangobar-whisper-command-mode-p ()
+  "Return non-nil when Whisper is in phony command mode."
+  (and (boundp 'sacha-whisper-current-mode)
+       (eq sacha-whisper-current-mode 'command)))
+
+(defun my/mangobar-whisper-set-recording (&rest _)
+  "Show recording indicator in mangobar when in command mode."
+  (my/mangobar-whisper--cancel-clear-timer)
+  (when (my/mangobar-whisper-command-mode-p)
+    (my/mangobar-whisper-write " REC")))
+
+(defun my/mangobar-whisper-after-phony (orig-fun sentence)
+  "Update mangobar with the executed command text when `sacha-phony-evaluate' succeeds."
+  (let ((result (funcall orig-fun sentence)))
+    (if (my/mangobar-whisper-command-mode-p)
+        (progn
+          (setq my/mangobar-whisper-last-cmd (string-trim (format "%s" sentence)))
+          (my/mangobar-whisper-write
+           (format " %s" my/mangobar-whisper-last-cmd))
+          (my/mangobar-whisper--schedule-clear))
+      (my/mangobar-whisper-clear))
+    result))
+
+(with-eval-after-load 'whisper
+  (my/mangobar-whisper-clear)
+  (add-hook 'whisper-before-transcription-hook #'my/mangobar-whisper-set-recording)
+  (when (boundp 'whisper-after-transcription-hook)
+    (add-hook 'whisper-after-transcription-hook #'my/mangobar-whisper-clear)))
+
+(with-eval-after-load 'phony-speech-commands
+  (advice-add 'sacha-phony-evaluate :around #'my/mangobar-whisper-after-phony))
 #+end_src
 
-** phony-speech-commands.el
+** mangobar
+*** config.jsonc
+
+#+begin_src json
+// mangobar config (JSONC).
+{
+    "layer": "top",
+    "height": 30,
+    "buffer-scale": 1,
+    "modules-left": [
+        "workspaces",
+        "layout",
+        "window"
+    ],
+    "modules-center": [],
+    "modules-right": [
+        "custom/whisper",
+        "hideclients",
+        "tray",
+        "clock#time",
+    ],
+    "custom/whisper": {
+        "exec": "cat /tmp/whisper-status",
+        "interval": 0,
+        "signal": 10,
+        "format": "{}"
+    },
+    "workspaces": {
+        "hide-empty": true,
+        "overview-label": "OVERVIEW",
+        "on-click": "activate",
+        "on-click-right": "toggle"
+    },
+    "layout": {
+        "format": "[{}]"
+    },
+    "window": {
+        "format": "{}"
+    },
+    "hideclients": {
+        "format": " {}"
+    },
+    "clock#time": {
+        "format": "{:L%H:%M}"
+    },
+    "tray": {
+        "icon-size": 25,
+        "spacing": 10
+    },
+}
+#+end_src
+
+*** style.css
+
+#+begin_src css
+/* =========================================================
+ * mangobar style - dwlb / dwl classic theme
+ * ========================================================= */
+
+ {
+    font-family: "Noto Sans Mono";
+    font-size: 16px;
+    font-weight: bold;
+    color: #bbbbbb;
+    background-color: #222222;
+    padding: 0px 8px;
+    margin: 0px 0px;
+    border-radius: 0px;
+}
+
+#bar {
+    background-color: #222222;
+    margin: 0px;
+    padding: 0px;
+}
+
+#bar.sel {
+    background-color: #222222;
+}
+
+#tags {
+    padding: 0px 8px;
+    margin: 0px;
+    background-color: #222222;
+}
+
+#tags.active {
+    background-color: #005577;
+    color: #eeeeee;
+}
+
+#tags.occupied {
+    background-color: #222222;
+    color: #bbbbbb;
+}
+
+#tags.urgent {
+    background-color: #ff0000;
+    color: #ffffff;
+}
+
+#tags.empty {
+    background-color: #222222;
+    color: #555555;
+}
+
+/* Overview mode */
+#overview {
+    background-color: #005577;
+    color: #eeeeee;
+}
+
+/* Layout symbol */
+#layout {
+    padding: 0px 8px;
+    background-color: #222222;
+    color: #bbbbbb;
+    min-width: 24px;
+}
+
+/* Window title */
+#title {
+    background-color: #222222;
+    color: #eeeeee;
+}
+
+
+/* Right-side modules */
+#clock {
+    background-color: #222222;
+    color: #bbbbbb;
+}
+
+#hideclients {
+    background-color: #222222;
+    color: #bbbbbb;
+}
+
+#tray {
+    background-color: #222222;
+    padding: 0px 8px;
+}
+
+menu {
+    background-color: #222222;
+    border: 1px solid #444444;
+    border-radius: 0px;
+    font-size: 14px;
+}
+
+menuitem {
+    color: #bbbbbb;
+    background-color: #222222;
+}
+
+menuitem:hover {
+    color: #eeeeee;
+    background-color: #005577;
+}
+#+end_src
+
+** lisp 
+*** phony-speech-commands.el
 
 #+begin_src emacs-lisp
 ;;; -*- lexical-binding: t; -*-
@@ -344,7 +608,6 @@ cp silero_vad.onnx ~/.local/share/silero
 (require 'phony-stdlib)
 (define-error 'sacha-phony-not-parsed "Sentence not parsed." 'error)
 
-
 ;; ----------------------------------------------------------------------------------
 ;; sacha-phony-parser--sanitize
 ;; ----------------------------------------------------------------------------------
@@ -356,7 +619,6 @@ cp silero_vad.onnx ~/.local/share/silero
          (lowered (downcase cleaned)))
     (string-trim (replace-regexp-in-string "[,\\.!?:]" "" lowered))))
 
-
 ;; ----------------------------------------------------------------------------------
 ;; sacha-phony-compare-literal
 ;; ----------------------------------------------------------------------------------
@@ -366,7 +628,6 @@ cp silero_vad.onnx ~/.local/share/silero
   "Ignore case and ending punctuation."
   (string= (sacha-phony-parser--sanitize a)
            (sacha-phony-parser--sanitize b)))
-
 
 ;; ----------------------------------------------------------------------------------
 ;; sacha-phony-evaluate
@@ -396,7 +657,6 @@ Useful in `speech-input-commands'."
 	 (concat (downcase (substring text 0 1))
 					 (if (> (length text) 1) (substring text 1) "")))
   "")
-
 
 ;; ----------------------------------------------------------------------------------
 ;; speech-input-phony-process
@@ -429,9 +689,8 @@ unless the buffer is read-only."
       (error
        (signal (car err) (cdr err))))))
 
-
 ;; ----------------------------------------------------------------------------------
-;; phony numbers
+;; sacha-number-to-words
 ;; ----------------------------------------------------------------------------------
 
 (defun sacha-number-to-words (n)
@@ -455,7 +714,6 @@ unless the buffer is read-only."
           (concat (sacha-number-to-words hundreds) " hundred")
         (concat (sacha-number-to-words hundreds) " hundred and " (sacha-number-to-words rem)))))
    (t (number-to-string n))))
-
 
 ;; ----------------------------------------------------------------------------------
 ;; phony-define-open-rule
@@ -485,29 +743,9 @@ unless the buffer is read-only."
   :contributes-to target
   (bounds-of-thing-at-point 'line))
 
-
 ;; ----------------------------------------------------------------------------------
-;; command definitions
+;; command definitions - for creating voice menu
 ;; ----------------------------------------------------------------------------------
-
-
-;; ----------------------------------------------------------------------------------
-;; dired commands
-;; ----------------------------------------------------------------------------------
-
-;; dired open file
-(phony-defun sacha-phony-open-file ("open file")
-  "Open file under cursor"
-  (dired-find-file))
-
-;; ----------------------------------------------------------------------------------
-;; go to line number
-;; ----------------------------------------------------------------------------------
-
-;; go to line N
-(phony-defun sacha-phony-goto-line ("go to line" (n number))
-  "Go to line N"
-  (goto-line n))
 
 
 ;; ----------------------------------------------------------------------------------
@@ -521,7 +759,7 @@ unless the buffer is read-only."
 
 ;; kill buffer
 (phony-defun sacha-phony-kill-buffer ("kill buffer")
-  "Close current buffer"
+  "Kill current buffer"
   (kill-current-buffer))
 
 ;; mark buffer
@@ -539,6 +777,15 @@ unless the buffer is read-only."
   "Switch active buffer"
   (consult-buffer))
 
+;; messages buffer
+(phony-defun sacha-phony-messages ("messages")
+  "Message buffer."
+  (switch-to-buffer "*Messages*"))
+
+;; scratch buffer
+(phony-defun sacha-phony-scratch-buffer ("scratch buffer")
+  "Scratch buffer."
+  (scratch-buffer))
 
 ;; ----------------------------------------------------------------------------------
 ;; window commands
@@ -564,6 +811,40 @@ unless the buffer is read-only."
   "Toggle side window"
   (window-toggle-side-windows))
 
+;; split-window-below
+(phony-defun sacha-phony-split-window-below ("split below")
+	"Split window below."
+	(split-window-below))
+
+;; split-window-right
+(phony-defun sacha-phony-split-window-right ("split right")
+	"Split window right."
+	(split-window-right))
+
+;; window-layout-transpose
+(phony-defun sacha-phony-window-layout-transpose ("window transpose")
+  "Window layout transpose."
+  (window-layout-transpose))
+
+;; window-layout-flip-leftright
+(phony-defun sacha-phony-window-layout-flip-leftright ("window left right")
+  "Window flip left right."
+  (window-layout-flip-leftright))
+
+;; window-layout-flip-topdown
+(phony-defun sacha-phony-window-layout-flip-topdown ("window top down")
+  "Window flip top down."
+  (window-layout-flip-topdown))
+
+;; window-layout-rotate-clockwise
+(phony-defun sacha-phony-window-layout-rotate-clockwise ("window clockwise")
+  "Window rotate clockwise."
+  (window-layout-rotate-clockwise))
+
+;; window-layout-rotate-anticlockwise
+(phony-defun sacha-phony-window-layout-rotate-anticlockwise ("window anti-clockwise")
+  "Window rotate anti-clockwise."
+  (window-layout-rotate-anticlockwise))
 
 ;; ----------------------------------------------------------------------------------
 ;; delete commands
@@ -595,9 +876,8 @@ unless the buffer is read-only."
     (forward-word 1)
     (delete-region start (point))))
 
-
 ;; ----------------------------------------------------------------------------------
-;; undo + redo
+;; undo and redo
 ;; ----------------------------------------------------------------------------------
 
 ;; undo
@@ -615,9 +895,8 @@ unless the buffer is read-only."
   "Show undo tree"
   (undo-tree-visualize))
 
-
 ;; ----------------------------------------------------------------------------------
-;; copy + paste
+;; copy and paste
 ;; ----------------------------------------------------------------------------------
 
 ;; Copy current line or active region
@@ -638,6 +917,23 @@ unless the buffer is read-only."
   "Paste from kill ring"
   (yank))
 
+;; ----------------------------------------------------------------------------------
+;; sacha-phony-open-file
+;; ----------------------------------------------------------------------------------
+
+;; dired open file
+(phony-defun sacha-phony-open-file ("open file")
+  "Open file under cursor"
+  (dired-find-file))
+
+;; ----------------------------------------------------------------------------------
+;; sacha-phony-goto-line
+;; ----------------------------------------------------------------------------------
+
+;; go to line N
+(phony-defun sacha-phony-goto-line ("go to line" (n number))
+  "Go to line N"
+  (goto-line n))
 
 ;; ----------------------------------------------------------------------------------
 ;; control c control c
@@ -647,7 +943,6 @@ unless the buffer is read-only."
 (phony-defun sacha-phony-ctrl-c-ctrl-c ("execute")
   "Run org-ctrl-c-ctrl-c"
   (call-interactively #'org-ctrl-c-ctrl-c))
-
 
 ;; ----------------------------------------------------------------------------------
 ;; paragraph commands
@@ -663,6 +958,34 @@ unless the buffer is read-only."
   "Go to prev paragraph"
   (backward-paragraph))
 
+;; ----------------------------------------------------------------------------------
+;; text commands
+;; ----------------------------------------------------------------------------------
+
+;; new line below function
+(defun my/new-line-below (&optional count)
+  "Insert COUNT (default 1) indented line(s) below current line without splitting text."
+  (interactive "p")
+  (let ((n (or count 1)))
+    (dotimes (_ n)
+      (end-of-line)
+      (newline-and-indent))))
+
+;; Single new line
+(phony-defun sacha-phony-new-line ("new line")
+  "Insert a new indented line below."
+  (my/new-line-below 1))
+
+;; N new lines
+(phony-defun sacha-phony-new-lines ((n number) "new lines")
+  "Insert N new indented lines below."
+  (when (numberp n)
+    (my/new-line-below n)))
+
+;; insert space
+(phony-defun sacha-phony-insert-space ("space")
+  "Insert space."
+  (call-interactively #'just-one-space))
 
 ;; ----------------------------------------------------------------------------------
 ;; scroll commands
@@ -688,7 +1011,6 @@ unless the buffer is read-only."
   "Go to the last line of the buffer"
   (end-of-buffer))
 
-
 ;; ----------------------------------------------------------------------------------
 ;; cursor commands
 ;; ----------------------------------------------------------------------------------
@@ -705,9 +1027,8 @@ unless the buffer is read-only."
   (dotimes (i n)
     (evil-next-line)))
 
-
 ;; ----------------------------------------------------------------------------------
-;; check spelling
+;; spell checking
 ;; ----------------------------------------------------------------------------------
 
 ;; spell check word
@@ -720,7 +1041,6 @@ unless the buffer is read-only."
   "Spell check buffer"
   (ispell-buffer))
 
-
 ;; ----------------------------------------------------------------------------------
 ;; dictionary look up definition of current word
 ;; ----------------------------------------------------------------------------------
@@ -729,9 +1049,8 @@ unless the buffer is read-only."
   "Look up definition"
   (dictionary-lookup-definition))
 
-
 ;; ----------------------------------------------------------------------------------
-;; org mode headings
+;; org mode
 ;; ----------------------------------------------------------------------------------
 
 ;; org-insert-heading
@@ -754,21 +1073,29 @@ unless the buffer is read-only."
   "Jump to prev heading"
   (org-previous-visible-heading))
 
+;; Expand / Collapse current block or heading (toggles like TAB)
+(phony-defun sacha-phony-org-toggle ("toggle element")
+  "Toggle Org block or heading."
+  (when (derived-mode-p 'org-mode)
+    (org-cycle)))
 
-;; ----------------------------------------------------------------------------------
-;; narrow + widen commands
-;; ----------------------------------------------------------------------------------
-
-;; narrow org tree
-(phony-defun sacha-phony-narrow ("narrow")
-  "Narrow subtree"
-  (org-narrow-to-subtree))
-
-;; widen org tree
-(phony-defun sacha-phony-widen ("widen")
-  "Widen subtree"
-  (widen))
-
+;; Cycle global visibility across all Org headings
+(phony-defun sacha-phony-org-cycle-global ("cycle headings")
+  "Cycle global visibility across OVERVIEW, CONTENTS, and SHOW ALL."
+  (when (derived-mode-p 'org-mode)
+    (pcase org-cycle-global-status
+      ('overview
+       (org-content)
+       (setq org-cycle-global-status 'contents)
+       (message "CONTENTS"))
+      ('contents
+       (org-fold-show-all)
+       (setq org-cycle-global-status 'all)
+       (message "SHOW ALL"))
+      (_
+       (org-overview)
+       (setq org-cycle-global-status 'overview)
+       (message "OVERVIEW")))))
 
 ;; ----------------------------------------------------------------------------------
 ;; org mode source blocks
@@ -785,15 +1112,14 @@ unless the buffer is read-only."
   (org-edit-src-exit))
 
 ;; org next source block
-(phony-defun sacha-phony-next-src-block ("next source block")
+(phony-defun sacha-phony-next-src-block ("next block")
   "Jump to next block"
   (org-babel-next-src-block))
 
 ;; org previous source block
-(phony-defun sacha-phony-previous-src-block ("previous source block")
+(phony-defun sacha-phony-previous-src-block ("previous block")
   "Jump to prev block"
   (org-babel-previous-src-block))
-
 
 ;; ----------------------------------------------------------------------------------
 ;; org babel tangle
@@ -811,7 +1137,6 @@ unless the buffer is read-only."
   (when buffer-file-name
     (org-babel-tangle-file buffer-file-name)))
 
-
 ;; ----------------------------------------------------------------------------------
 ;; org todo state
 ;; ----------------------------------------------------------------------------------
@@ -821,6 +1146,43 @@ unless the buffer is read-only."
   "Change TODO state of an item."
   (org-todo))
 
+;; ----------------------------------------------------------------------------------
+;; narrow and widen commands
+;; ----------------------------------------------------------------------------------
+
+;; narrow org tree
+(phony-defun sacha-phony-narrow ("narrow")
+  "Narrow subtree"
+  (org-narrow-to-subtree))
+
+;; widen org tree
+(phony-defun sacha-phony-widen ("widen")
+  "Widen subtree"
+  (widen))
+
+;; ----------------------------------------------------------------------------------
+;; org tree slide
+;; ----------------------------------------------------------------------------------
+
+;; org tree side mode
+(phony-defun sacha-phony-org-tree-slide-mode ("slide mode")
+  "org tree slide mode"
+  (org-tree-slide-mode))
+
+;; org tree side content
+(phony-defun sacha-phony-org-tree-slide-content ("slide content")
+  "org tree slide content"
+  (org-tree-slide-content))
+
+;; org tree next slide
+(phony-defun sacha-phony-org-tree-slide-next ("next slide")
+  "org tree next slide"
+  (org-tree-slide-move-next-tree))
+
+;; org tree previous side
+(phony-defun sacha-phony-org-tree-slide-previous ("previous slide")
+  "org tree previous slide"
+  (org-tree-slide-move-previous-tree))
 
 ;; ----------------------------------------------------------------------------------
 ;; tab commands
@@ -865,6 +1227,19 @@ unless the buffer is read-only."
 (phony-defun sacha-phony-last-tab ("last tab")
   "Switch to last tab"
   (tab-bar-switch-to-last-tab))
+
+;; switch to N tab
+(phony-defun sacha-phony-select-tab ("switch to tab" (n number))
+  "Switch to tab N"
+  (when (and (numberp n) (> n 0))
+    (tab-bar-select-tab n)))
+
+;; move tab to position N
+(phony-defun sacha-phony-move-tab-to ("move tab to" (n number))
+  "Move current tab to position N"
+  (when (numberp n)
+    (tab-bar-move-tab-to n)))
+
 ;; ----------------------------------------------------------------------------------
 ;; display-line-numbers-mode
 ;; ----------------------------------------------------------------------------------
@@ -873,7 +1248,6 @@ unless the buffer is read-only."
 (phony-defun sacha-phony-line-number ("line numbers")
   "Toggle line numbers"
   (display-line-numbers-mode 'toggle))
-
 
 ;; ----------------------------------------------------------------------------------
 ;; magit stage and commit
@@ -893,7 +1267,6 @@ unless the buffer is read-only."
   "Magit stage & commit"
   (sacha-phony-magit-stage-and-commit))
 
-
 ;; ----------------------------------------------------------------------------------
 ;; treesitter commands
 ;; ----------------------------------------------------------------------------------
@@ -902,7 +1275,6 @@ unless the buffer is read-only."
 (phony-defun sacha-phony-treesitter ("tree sitter")
   "Explore tree-sitter"
   (treesit-explore-mode))
-
 
 ;; ----------------------------------------------------------------------------------
 ;; selection commands
@@ -975,15 +1347,16 @@ unless the buffer is read-only."
 		(activate-mark)))
 
 (phony-defun pick-list ("pick" "list")
+        "Pick list."
 	(sacha-mark-list))
 
 (phony-defun toggle-list ("toggle" "list")
+        "Toggle item to list"
 	(unless (region-active-p)
 		(if (org-list-struct)
 				(sacha-mark-list)
 			(mark-paragraph)))
 	(org-toggle-item nil))
-
 
 ;; ----------------------------------------------------------------------------------
 ;; help buffer
@@ -993,7 +1366,6 @@ unless the buffer is read-only."
 (phony-defun sacha-phony-help-buffer ("help")
   "Open Emacs help"
   (help-for-help))
-
 
 ;; ----------------------------------------------------------------------------------
 ;; bookmarks voice commands
@@ -1008,6 +1380,282 @@ unless the buffer is read-only."
          (docstring (format "Jump to bookmark %s." bm-name)))
     (eval `(phony-defun ,sym-name (,bm-name)
              (bookmark-jump ,bm-name)))))
+
+;; ----------------------------------------------------------------------------------
+;; MangoWM window manager - layouts
+;; ----------------------------------------------------------------------------------
+
+;; MangoWM layouts
+(phony-define-dictionary sacha-mangowm-layout
+  "MangoWM layout names mapped to `mmsg dispatch setlayout' arguments."
+  '(("tile" . "tile")
+    ("scroller" . "scroller")
+    ("monocle" . "monocle")
+    ("grid" . "grid")
+    ("deck" . "deck")
+    ("center tile" . "center_tile")
+    ("vertical tile" . "vertical_tile")
+    ("right tile" . "right_tile")
+    ("vertical scroller" . "vertical_scroller")
+    ("vertical grid" . "vertical_grid")
+    ("vertical deck" . "vertical_deck")
+    ("dwindle" . "dwindle")
+    ("fair" . "fair")
+    ("vertical fair" . "vertical_fair")))
+
+;; switch layout
+(phony-defun sacha-phony-mangowm-layout ("layout" (layout sacha-mangowm-layout))
+  "Switch MangoWM layout."
+  (call-process "mmsg" nil 0 nil "dispatch" "setlayout," layout))
+
+;; ----------------------------------------------------------------------------------
+;; movement dictionary
+;; ----------------------------------------------------------------------------------
+
+;; movement dictionary
+(phony-define-dictionary sacha-mangowm-move-direction
+  "Window MangoWM movement directions."
+  '(("up"    . "up")
+    ("down"  . "down")
+    ("left"  . "left")
+    ("right" . "right")))
+
+;; ----------------------------------------------------------------------------------
+;; MangoWM workspace / tag commands (1..9)
+;; ----------------------------------------------------------------------------------
+
+;; switch to workspace by number
+(phony-defun sacha-phony-mangowm-workspace ("workspace" (n number))
+  "Switch to MangoWM workspace 1..9"
+  (when (and (integerp n) (<= 1 n 9))
+    (call-process "mmsg" nil 0 nil "dispatch" (format "view,%d" n))))
+
+;; ----------------------------------------------------------------------------------
+;; MangoWM move window to workspace / tag commands (1..9)
+;; ----------------------------------------------------------------------------------
+
+;; move window to workspace number
+(phony-defun sacha-phony-mangowm-move-to-workspace ("move to workspace" (n number))
+  "Move MangoWM window to workspace 1..9"
+  (when (and (integerp n) (<= 1 n 9))
+    (call-process "mmsg" nil 0 nil "dispatch" (format "tag,%d" n))))
+
+;; ----------------------------------------------------------------------------------
+;; MangoWM move window
+;; ----------------------------------------------------------------------------------
+
+;; move window up, down, left, right
+(phony-defun sacha-phony-mangowm-move ("move" (dir sacha-mangowm-move-direction))
+  "Move MangoWM window in direction DIR."
+  (call-process "mmsg" nil 0 nil "dispatch" (format "move_client,%s" dir)))
+
+;; ----------------------------------------------------------------------------------
+;; MangoWM focus windows
+;; ----------------------------------------------------------------------------------
+
+;; focus window dictionary
+(phony-define-dictionary sacha-mangowm-focus-direction
+  "MangoWM window focus directions mapped to dispatcher and target."
+  '(("next"  . ("focusstack" . "next"))
+    ("left"  . ("focusdir"   . "left"))
+    ("right" . ("focusdir"   . "right"))
+    ("up"    . ("focusdir"   . "up"))
+    ("down"  . ("focusdir"   . "down"))))
+
+;; change window focus
+(phony-defun sacha-phony-mangowm-focus ("focus" (dir sacha-mangowm-focus-direction))
+  "Switch MangoWM window focus in direction DIR."
+  (pcase-let ((`(,dispatcher . ,arg) dir))
+    (call-process "mmsg" nil 0 nil "dispatch" (format "%s,%s" dispatcher arg))))
+
+;; ----------------------------------------------------------------------------------
+;; MangoWM resize window
+;; ----------------------------------------------------------------------------------
+
+;; resize direction dictionary
+(phony-define-dictionary sacha-mangowm-resize-direction
+  "MangoWM window resize directions mapped to `mmsg dispatch resizewin' offsets."
+  '(("up"    . "+0,-50")
+    ("down"  . "+0,+50")
+    ("left"  . "-50,+0")
+    ("right" . "+50,+0")))
+
+;; resize window up, down, left, right
+(phony-defun sacha-phony-mangowm-resize ("resize" (dir sacha-mangowm-resize-direction))
+  "Resize MangoWM window in direction DIR."
+  (call-process "mmsg" nil 0 nil "dispatch" (format "resizewin,%s" dir)))
+
+;; ----------------------------------------------------------------------------------
+;; MangoWM windows to monitor
+;; ----------------------------------------------------------------------------------
+
+;; move window to the left monitor
+(phony-defun sacha-phony-mango-monitor-left ("monitor left")
+  "Move window to the left monitor"
+  (call-process "mmsg" nil 0 nil "dispatch" "tagmon," "left"))
+
+;; move window to the right monitor
+(phony-defun sacha-phony-mango-monitor-right ("monitor right")
+  "Move window to the right monitor"
+  (call-process "mmsg" nil 0 nil "dispatch" "tagmon," "right"))
+
+;; ----------------------------------------------------------------------------------
+;; MangoWM move cursor to monitor
+;; ----------------------------------------------------------------------------------
+
+;; move cursor to the left monitor
+(phony-defun sacha-phony-mango-cursor-left ("cursor left")
+  "Move cursor to the left monitor"
+  (call-process "mmsg" nil 0 nil "dispatch" "focusmon," "left"))
+
+;; move cursor to the right monitor
+(phony-defun sacha-phony-mango-cursor-right ("cursor right")
+  "Move cursor to the right monitor"
+  (call-process "mmsg" nil 0 nil "dispatch" "focusmon," "right"))
+
+;; ----------------------------------------------------------------------------------
+;; MangoWM window commands
+;; ----------------------------------------------------------------------------------
+
+;; toggle fullscreen
+(phony-defun sacha-phony-mango-toggle-fullscreen ("full screen")
+  "Toggle fullscreen state of the focused MangoWM window."
+  (call-process "mmsg" nil 0 nil "dispatch" "togglefullscreen,"))
+
+;; toggle floating window
+(phony-defun sacha-phony-mango-toggle-floating ("floating")
+  "Toggle floating state of the focused MangoWM window."
+  (call-process "mmsg" nil 0 nil "dispatch" "togglefloating,"))
+
+;; toggle global - Pin window to all workspaces.
+(phony-defun sacha-phony-mango-toggle-global ("global")
+  "Toggle pinning MangoWM window to all workspaces."
+  (call-process "mmsg" nil 0 nil "dispatch" "toggleglobal,"))
+
+;; minimize window
+(phony-defun sacha-phony-mango-toggle-minimize ("minimize")
+  "Minimize MangoWM window."
+  (call-process "mmsg" nil 0 nil "dispatch" "minimized,"))
+
+;; restore minimize window
+(phony-defun sacha-phony-mango-toggle-restore ("restore")
+  "Restore minimized MangoWM window."
+  (call-process "mmsg" nil 0 nil "dispatch" "restore_minimized,"))
+
+;; toggle maximize window
+(phony-defun sacha-phony-mango-toggle-maximize ("maximize")
+  "Maximize MangoWM window."
+  (call-process "mmsg" nil 0 nil "dispatch" "togglemaximizescreen,"))
+
+;; close focused MangoWM window
+(phony-defun sacha-phony-mango-kill-window ("kill window")
+  "Close the focused MangoWM window."
+  (call-process "mmsg" nil 0 nil "dispatch" "killclient,"))
+
+;; focus the previously active window
+(phony-defun sacha-phony-mango-focus-last ("focus last")
+  "Focus the previously active MangoWM window."
+  (call-process "mmsg" nil 0 nil "dispatch" "focuslast,"))
+
+;; toggle_scratchpad
+(phony-defun sacha-phony-mango-toggle-scratchpad ("scratch pad")
+  "Toggle scratchpad."
+  (call-process "mmsg" nil 0 nil "dispatch" "toggle_scratchpad,"))
+
+;; ----------------------------------------------------------------------------------
+;; MangoWM tag numbers (1..9) dictionary
+;; ----------------------------------------------------------------------------------
+
+(phony-define-dictionary sacha-mangowm-tag-num
+  "MangoWM tag numbers 1 through 9 mapped to string representations."
+  (cl-loop for i from 1 to 9
+           collect (cons (sacha-number-to-words i) i)))
+
+;; ----------------------------------------------------------------------------------
+;; MangoWM comboview (view multiple tags simultaneously)
+;; ----------------------------------------------------------------------------------
+
+(phony-defun sacha-phony-mangowm-comboview
+    ("combo" (n1 sacha-mangowm-tag-num)
+     (? (? "and") (n2 sacha-mangowm-tag-num))
+     (? (? "and") (n3 sacha-mangowm-tag-num))
+     (? (? "and") (n4 sacha-mangowm-tag-num)))
+  "View multiple MangoWM tags simultaneously using comboview."
+  (let* ((tags (delq nil (list n1 n2 n3 n4)))
+         (mask (string-join (mapcar #'number-to-string tags) "|")))
+    (call-process "mmsg" nil 0 nil "dispatch" (format "comboview,%s" mask))))
+
+;; ----------------------------------------------------------------------------------
+;; MangoWM tag navigation & master controls
+;; ----------------------------------------------------------------------------------
+
+(phony-defun sacha-phony-mango-prev-tag ("previous workspace")
+  "View the previous MangoWM workspace."
+  (call-process "mmsg" nil 0 nil "dispatch" "viewtoleft,0"))
+
+(phony-defun sacha-phony-mango-next-tag ("next workspace")
+  "View the next MangoWM workspace."
+  (call-process "mmsg" nil 0 nil "dispatch" "viewtoright,0"))
+
+(phony-defun sacha-phony-mango-prev-occupied-tag ("previous occupied workspace")
+  "View the previous occupied MangoWM workspace."
+  (call-process "mmsg" nil 0 nil "dispatch" "viewtoleft_have_client,0"))
+
+(phony-defun sacha-phony-mango-next-occupied-tag ("next occupied workspace")
+  "View the next occupied MangoWM workspace."
+  (call-process "mmsg" nil 0 nil "dispatch" "viewtoright_have_client,0"))
+
+(phony-defun sacha-phony-mango-zoom ("zoom")
+  "Swap the focused MangoWM window with the master window."
+  (call-process "mmsg" nil 0 nil "dispatch" "zoom,"))
+
+;; ----------------------------------------------------------------------------------
+;; MangoWM exchange windows
+;; ----------------------------------------------------------------------------------
+
+;; exchange window in direction
+(phony-defun sacha-phony-mangowm-exchange-window ("exchange" (dir sacha-mangowm-move-direction))
+  "MangoWM swap the focused window with its neighbor in direction."
+  (call-process "mmsg" nil 0 nil "dispatch" (format "exchange_client,%s" dir)))
+
+;; ----------------------------------------------------------------------------------
+;; MangoWM jump mode
+;; ----------------------------------------------------------------------------------
+
+(phony-defun sacha-phony-mango-overview ("jump mode")
+  "Jump Mode for MangoWM."
+  (call-process "mmsg" nil 0 nil "dispatch" "togglejump"))
+
+;; ----------------------------------------------------------------------------------
+;; shell commands
+;; ----------------------------------------------------------------------------------
+
+;; invidious play url from clipboard
+(phony-defun sacha-phony-shell-invidious-clipboard ("invidious clipboard")
+  "invidious play url from clipboard"
+  (my-mpv-play-invidious-clipboard))
+
+;; mpv play url from clipboard
+(phony-defun sacha-phony-shell-mpv-clipboard ("mpv clipboard")
+  "mpv play url from clipboard"
+  (mpv-play-clipboard))
+
+;; pinch send url from clipboard to mpd
+(phony-defun sacha-phony-shell-pinch ("pinch")
+  "Pinch send url from clipboard to mpd."
+  (let ((url (wl-paste)))
+    (when (and url (not (string-empty-p url)))
+      (call-process "pinch" nil 0 nil "-i" url))))
+
+;; screenshot laptop
+(phony-defun sacha-phony-shell-screenshot-laptop ("screenshot laptop")
+  "Screenshot laptop"
+  (call-process "grim" nil 0 nil "-o" "eDP-1"))
+
+;; screenshot monitor
+(phony-defun sacha-phony-shell-screenshot-monitor ("screenshot monitor")
+  "Screenshot monitor"
+  (call-process "grim" nil 0 nil "-o" "DP-3"))
 
 
 ;; ----------------------------------------------------------------------------------
@@ -1034,6 +1682,7 @@ unless the buffer is read-only."
     ("git commit" "get commit")
     ("dotfiles" "dot files")
     ("changelog" "change log")
+    ("workspace three" "workspace free")
     )
   "Commonly-misrecognized words or words that need special capitalization.")
 
@@ -1088,7 +1737,6 @@ unless the buffer is read-only."
 
 (with-eval-after-load 'whisper
   (add-hook 'whisper-after-transcription-hook #'my-fix-common-errors -100))
-
 
 ;; ----------------------------------------------------------------------------------
 ;; voice command help buffer
@@ -1181,7 +1829,6 @@ unless the buffer is read-only."
         (delete-window win)
       (phony-speech-commands-help))))
 
-
 ;; ----------------------------------------------------------------------------------
 ;; provide phony-speech-commands
 ;; ----------------------------------------------------------------------------------
@@ -1189,7 +1836,315 @@ unless the buffer is read-only."
 (provide 'phony-speech-commands)
 #+end_src
 
-** vad-events.py
+*** silero-vad.el
+
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t; -*-
+
+;; ----------------------------------------------------------------------------------
+;; VAD Handlers
+;; ----------------------------------------------------------------------------------
+
+(defun my-sacha-vad-start-handler ()
+  "Automatically start whisper recording when speech begins, unless already busy."
+  (unless (or (whisper-recording-p) 
+              (whisper-transcribing-p)
+              (get-process "whisper-recording"))
+    (when (fboundp 'my-whisper-set-temp-filename)
+      (my-whisper-set-temp-filename))
+    (setq sacha-whisper-current-mode 'command)
+    (whisper-run)))
+
+(defun my-sacha-vad-end-handler ()
+  "Automatically queue and continue when speech pauses."
+  (when (whisper-recording-p)
+    (my-whisper-continue)))
+
+(with-eval-after-load 'speech-input-vad
+  (add-hook 'speech-input-vad-on-start-functions #'my-sacha-vad-start-handler)
+  (add-hook 'speech-input-vad-on-end-functions #'my-sacha-vad-end-handler))
+
+
+;; ----------------------------------------------------------------------------------
+;; Queue Core & Controls
+;; ----------------------------------------------------------------------------------
+
+(defvar my-whisper--queue nil)
+(defvar-local my-whisper--queue-item nil)
+
+(defun my-whisper-continue (&optional arg)
+  "Send what we've got so far for transcription and then continue recording."
+  (interactive "P")
+  (require 'whisper)
+  (if arg
+      (my-whisper-done)
+    (setq whisper--marker (point-marker) whisper--point-buffer (current-buffer))
+    (when (process-live-p whisper--recording-process)
+      (unless (string= (plist-get (car (last my-whisper--queue)) :file)
+                       whisper--temp-file)
+        (add-to-list 'my-whisper--queue
+                     (list :file whisper--temp-file
+                           :buffer (format "*result: %s*" (file-name-base whisper--temp-file)))
+                     t))
+      (set-process-sentinel whisper--recording-process
+                            (lambda (_process _event)
+                              (my-whisper-process-queue)))
+      (interrupt-process whisper--recording-process))
+    (run-hooks 'whisper-before-transcription-hook)
+    (whisper--setup-mode-line :show 'recording)
+    (whisper--record-audio)))
+
+(defun my-whisper-done ()
+  (interactive)
+  (when (process-live-p whisper--recording-process)
+    (add-to-list 'my-whisper--queue
+                 (list :file whisper--temp-file
+                       :buffer (format "*result: %s*" (file-name-base whisper--temp-file)))
+                 t)
+    (set-process-sentinel whisper--recording-process
+                          (lambda (_process _event)
+                            (my-whisper-process-queue)))
+    (whisper--setup-mode-line :hide 'recording)
+    (interrupt-process whisper--recording-process)))
+
+(defun my-whisper-discard ()
+  "Ignore the previous recording."
+  (interactive)
+  (when (process-live-p whisper--recording-process)
+    (set-process-sentinel whisper--recording-process
+                          (lambda (_process _event)
+                            (when (file-exists-p whisper--temp-file)
+                              (delete-file whisper--temp-file))
+                            (my-whisper-process-queue)))
+    (interrupt-process whisper--recording-process)))
+
+(defun my-whisper-discard-and-continue ()
+  "Ignore the previous recording and continue."
+  (interactive)
+  (if (process-live-p whisper--recording-process)
+      (progn
+        (set-process-sentinel whisper--recording-process
+                              (lambda (_process _event)
+                                (my-whisper-process-queue)
+                                (my-whisper-continue)))
+        (interrupt-process whisper--recording-process))
+    (my-whisper-continue)))
+
+
+;; ----------------------------------------------------------------------------------
+;; Queue Processing (Sacha Chua's Buffer-Native Pattern)
+;; ----------------------------------------------------------------------------------
+
+;; new code 3 start
+(defun my-whisper-process-queue-result ()
+  "Process items in `my-whisper--queue' using the active tab's focused window."
+  (while (and my-whisper--queue (plist-get (car my-whisper--queue) :results))
+    (let* ((item (pop my-whisper--queue))
+           (text (plist-get item :results))
+           ;; Target the window/buffer that is visually active in the current tab
+           (target-window (selected-window))
+           (target-buf (window-buffer target-window))
+           (result-buf (generate-new-buffer " *my-whisper-queue-result*")))
+      
+      ;; Ensure whisper markers point explicitly to the active tab's buffer
+      (with-current-buffer target-buf
+        (unless (bound-and-true-p whisper-target-markers)
+          (setq whisper--point-buffer target-buf
+                whisper--marker (copy-marker (window-point target-window)))))
+      
+      ;; Populate the temporary result buffer
+      (with-current-buffer result-buf
+        (erase-buffer)
+        (when (stringp text)
+          (insert text)))
+      
+      ;; Process transcription output inside the context of the target buffer
+      (unwind-protect
+          (with-current-buffer target-buf
+            (whisper--handle-transcription-output nil result-buf))
+        (when (buffer-live-p result-buf)
+          (kill-buffer result-buf))))))
+
+(defun my-whisper-process-queue ()
+  "Process pending items in `my-whisper--queue` using curl."
+  (let (o)
+    (while (setq o (seq-find (lambda (item) 
+                               (and (plist-get item :file)
+                                    (not (plist-get item :process))
+                                    (not (plist-get item :results))))
+                             my-whisper--queue))
+      (let* ((headers (list "Content-Type: multipart/form-data"))
+             (params (list (concat "file=@" (plist-get o :file))
+                           "temperature=0.0"
+                           "temperature_inc=0.2"
+                           "response_format=json"
+                           (concat "model=" whisper-model)
+                           (concat "language=" whisper-language)))
+             (url my-whisper-url-format)
+             (command `("curl" "-s" ,url
+                        ,@(mapcan (lambda (h) (list "-H" h)) headers)
+                        ,@(mapcan (lambda (p) (list "-F" p)) params))))
+        
+        ;; Prepare process output buffer
+        (with-current-buffer (get-buffer-create (plist-get o :buffer))
+          (erase-buffer))
+        
+        ;; Start curl process
+        (plist-put
+         o :process
+         (make-process
+          :name "whisper-curl"
+          :command command
+          :buffer (plist-get o :buffer)
+          :coding 'utf-8
+          :sentinel
+          (lambda (process event)
+            (when (string-equal "finished\n" event)
+              (with-current-buffer (process-buffer process)
+                (let ((current my-whisper--queue-item))
+                  (when (and current (get-buffer (plist-get current :buffer)))
+                    (goto-char (point-min))
+                    (let ((parsed (condition-case nil
+                                      (json-parse-buffer)
+                                    (error nil))))
+                      (plist-put current :results
+                                 (or (and (hash-table-p parsed) (gethash "text" parsed))
+                                     (string-trim (buffer-string))
+                                     "(error)")))))))
+            (my-whisper-process-queue-result))))
+        
+        (plist-put o :command (string-join command " "))
+        
+        ;; Set buffer-local item so sentinel finds it in (process-buffer process)
+        (with-current-buffer (process-buffer (plist-get o :process))
+          (setq-local my-whisper--queue-item o))))))
+
+
+;; ----------------------------------------------------------------------------------
+;; Queue Management & Maintenance
+;; ----------------------------------------------------------------------------------
+
+(defun my-whisper-reprocess-queue ()
+  (interactive)
+  (setq whisper--marker (point-marker) whisper--point-buffer (current-buffer))
+  (mapc (lambda (o)
+          (when (process-live-p (plist-get o :process))
+            (kill-process (plist-get o :process)))
+          (when (get-buffer (plist-get o :buffer))
+            (kill-buffer (plist-get o :buffer)))
+          (plist-put o :process nil)
+          (plist-put o :results nil))
+        my-whisper--queue)
+  (my-whisper-process-queue))
+
+(defun my-whisper-clear-queue ()
+  (interactive)
+  (mapc (lambda (o)
+          (when (process-live-p (plist-get o :process))
+            (kill-process (plist-get o :process)))
+          (when (get-buffer (plist-get o :buffer))
+            (kill-buffer (plist-get o :buffer)))
+          (plist-put o :process nil)
+          (plist-put o :results nil))
+        my-whisper--queue)
+  (setq my-whisper--queue nil))
+
+(provide 'silero-vad)
+#+end_src
+
+*** speech-input-vad.el
+
+#+begin_src emacs-lisp
+;;; speech-input-vad.el --- Silero voice activity detection  -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2026  Sacha Chua
+
+;; Author: Sacha Chua <sacha@sachachua.com>
+;; Keywords: multimedia
+
+;; This program is free software; you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published by
+;; the Free Software Foundation, either version 3 of the License, or
+;; (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+;;; Commentary:
+
+;;
+
+;;; Code:
+
+(defvar speech-input-vad-events-process nil)
+(defvar speech-input-vad-events-dir (file-name-directory (or load-file-name (buffer-file-name))))
+(defvar speech-input-vad-events-command
+  `("python3"
+    ,(expand-file-name "vad-events.py" speech-input-vad-events-dir)))
+
+(defvar speech-input-vad-on-end-functions nil)
+(defvar speech-input-vad-on-start-functions nil)
+(defvar speech-input-vad-debug nil "Non-nil means display a message on start and end.")
+
+(defun speech-input-vad-toggle-debug ()
+  "Toggle `speech-input-vad-debug'."
+  (interactive)
+  (setq speech-input-vad-debug (not speech-input-vad-debug))
+  (message (if speech-input-vad-debug
+               "Debugging VAD."
+             "Stopped debugging VAD.")))
+
+(defun speech-input-vad-events-filter (proc string)
+  (cond
+   ((string-match "^START" string)
+    (when speech-input-vad-debug (message "speech start"))
+    (run-hooks 'speech-input-vad-on-start-functions))
+   ((string-match "^END" string)
+    (when speech-input-vad-debug (message "speech stop"))
+    (run-hooks 'speech-input-vad-on-end-functions))))
+
+;;;###autoload
+(defun speech-input-vad-start ()
+  "Start the process if it's not already running."
+  (interactive)
+  (unless (process-live-p speech-input-vad-events-process)
+    (let ((process-environment
+           (cons "AUDIODEV=/dev/dsp3" process-environment)))
+      (setq speech-input-vad-events-process
+            (make-process
+             :name "vad-events"
+             :command speech-input-vad-events-command
+             :buffer (get-buffer-create "*vad-events*")
+             :stderr (get-buffer-create "*vad-events-err*")
+             :filter #'speech-input-vad-events-filter)))))
+
+(defun speech-input-vad-stop ()
+  (interactive)
+  (when (process-live-p speech-input-vad-events-process)
+    (kill-process speech-input-vad-events-process)))
+
+(defun speech-input-vad-stop-recording-once ()
+  (remove-hook 'speech-input-vad-on-end-functions 'speech-input-vad-stop-recording-once)
+  (speech-input-stop-recording))
+
+;;;###autoload
+(defun speech-input-vad-record-one-turn (callback &optional filename)
+  "Call CALLBACK with the filename of the recording."
+  (speech-input-vad-start)
+  (add-hook 'speech-input-vad-on-end-functions 'speech-input-vad-stop-recording-once)
+  (speech-input-start-recording callback filename))
+
+
+(provide 'speech-input-vad)
+;;; speech-input-vad.el ends here
+#+end_src
+
+*** vad-events.py
 
 #+begin_src python
 #!/usr/local/bin/python3
@@ -1295,300 +2250,3 @@ def main():
 if __name__ == "__main__":
     main()
 #+end_src
-
-** vad_driver.py
-
-#+begin_src python
-#!/usr/local/bin/python3
-import sys
-import numpy as np
-import onnxruntime as ort
-import os
-
-class SileroVADONNX:
-    def __init__(self, model_path, sample_rate=16000):
-        self.sample_rate = sample_rate
-        opts = ort.SessionOptions()
-        opts.inter_op_num_threads = 1
-        opts.intra_op_num_threads = 1
-        self.session = ort.InferenceSession(model_path, providers=['CPUExecutionProvider'])
-        
-        # Silero VAD state tensor: [2, 1, 128]
-        self.state = np.zeros((2, 1, 128), dtype=np.float32)
-        # Context buffer: last 64 samples of the previous frame (initialized to zeros)
-        self.context = np.zeros((1, 64), dtype=np.float32)
-
-    def __call__(self, chunk_pcm32):
-        if len(chunk_pcm32.shape) == 1:
-            chunk_pcm32 = np.expand_dims(chunk_pcm32, axis=0)
-
-        # Prepend 64-sample context to the 512-sample current frame -> total 576 samples
-        model_input = np.hstack([self.context, chunk_pcm32])
-
-        sr = np.array(self.sample_rate, dtype=np.int64)
-        inputs = {
-            'input': model_input,
-            'state': self.state,
-            'sr': sr
-        }
-        
-        out, self.state = self.session.run(None, inputs)
-        
-        # Save the last 64 samples of the current chunk as context for the next iteration
-        self.context = chunk_pcm32[:, -64:]
-        
-        return out[0][0]
-
-def main():
-    model_path = os.path.expanduser("~/.local/share/silero/silero_vad.onnx")
-    if not os.path.exists(model_path):
-        print(f"Error: Silero ONNX model not found at {model_path}", file=sys.stderr)
-        sys.exit(1)
-
-    vad = SileroVADONNX(model_path)
-    chunk_size_bytes = 1024  # 512 samples * 2 bytes per sample (16-bit int)
-
-    triggered = False
-    silence_frames = 0
-    silence_threshold = 15  # ~500ms of consecutive low probability before END
-
-    while True:
-        raw_data = sys.stdin.buffer.read(chunk_size_bytes)
-        if not raw_data:
-            break
-            
-        if len(raw_data) < chunk_size_bytes:
-            raw_data = raw_data + b'\x00' * (chunk_size_bytes - len(raw_data))
-
-        audio_chunk = np.frombuffer(raw_data, dtype=np.int16).astype(np.float32) / 32768.0
-        speech_prob = vad(audio_chunk[:512])
-
-        # Debug print to stderr to verify probabilities rise when speaking
-        print(f"Prob: {speech_prob:.4f}", file=sys.stderr, flush=True)
-
-        if speech_prob > 0.3:
-            silence_frames = 0
-            if not triggered:
-                triggered = True
-                print("START", flush=True)
-        else:
-            if triggered:
-                silence_frames += 1
-                if silence_frames >= silence_threshold:
-                    triggered = False
-                    silence_frames = 0
-                    print("END", flush=True)
-
-if __name__ == "__main__":
-    main()
-#+end_src
-
-** emacs init.el
-
-#+begin_src emacs-lisp
-;; ----------------------------------------------------------------------------------
-;; phony
-;; ----------------------------------------------------------------------------------
-
-;; clone the phony repository
-;; mkdir -p ~/git/emacs
-;; cd ~/git/emacs
-;; git clone https://github.com/sachac/phony.el.git
-
-(use-package phony
-  :load-path "~/git/emacs/phony.el"
-  :init
-  (server-mode 1)
-	(setq phony-export-function #'ignore)  ; don't actually use Talon for the recognition
-	(setq phony-parser-literal-comparator #'sacha-phony-compare-literal)
-  :config
-  (phony-mode 1))
-
-
-;; phony additional commands
-;; ~/.config/emacs/lisp/phony-speech-commands.el
-(require 'phony-speech-commands) 
-
-;; ----------------------------------------------------------------------------------
-;; whisper-cpp
-;; ----------------------------------------------------------------------------------
-
-;; clone the whisper repository
-;; mkdir -p ~/git/emacs
-;; cd ~/git/emacs
-;; git clone https://github.com/sachac/whisper.el.git
-
-(use-package whisper
-  ;; Leverage the built-in package-vc features to clone the exact fork branch
-  :load-path "~/git/emacs/whisper.el"
-  :ensure t
-  :config
-  (setq whisper-install-whispercpp nil)
-  (setq whisper-model "small")
-  (setq whisper-language "en")
-  (setq whisper-return-cursor-to-start nil)
-  ;; Explicitly tell ffmpeg to use the Open Sound System driver for FreeBSD
-  (setq whisper--ffmpeg-input-format "oss")
-  ;; Point to your primary system microphone device (usually /dev/dsp)
-  (setq whisper--ffmpeg-input-device "/dev/dsp3")
-
-  ;; set the recording directory
-  (defvar my-whisper-dir (expand-file-name "/tmp/whisper/"))
-
-  ;; whisper url format
-  (defvar my-whisper-url-format "http://127.0.0.1:8642/inference")
-
-  (defun my-whisper-set-temp-filename ()
-    "Generate a unique timestamped filename inside the custom archive folder."
-    ;; Create the directory dynamically if it doesn't exist yet (nil parents=t)
-    (unless (file-directory-p my-whisper-dir)
-      (make-directory my-whisper-dir t))
-    (setq whisper--temp-file (expand-file-name
-                              (format-time-string "%Y-%m-%d-%H-%M-%S.wav")
-                              my-whisper-dir)))
-
-  ;; execute whisper-before-transcription-hook with with-eval-after-load
-  (setq whisper-before-transcription-hook nil)
-
-  ;; ffmpeg wth rnnoise, noise gate, compressor and limiter
-  (defun whisper--record-command (output-file)
-      "Produces FFmpeg command to run with RNNoise and audio enhancement filters."
-      (unless (executable-find "ffmpeg")
-        (error "Needs FFmpeg to record audio"))
-      (unless (or whisper--ffmpeg-input-file whisper--ffmpeg-input-format)
-        (error "Set a suitable value for whisper--ffmpeg-input-format"))
-      (unless (or whisper--ffmpeg-input-file whisper--ffmpeg-input-device)
-        (error "Set a suitable value for whisper--ffmpeg-input-device"))
-  
-      `("ffmpeg"
-        "-hide_banner"
-        ,@(unless whisper--ffmpeg-input-file
-            (list "-f" whisper--ffmpeg-input-format))
-        "-i" ,(or whisper--ffmpeg-input-file whisper--ffmpeg-input-device)
-        ,@(when (and (not whisper--ffmpeg-input-file) whisper-recording-timeout)
-            (list "-t" (number-to-string whisper-recording-timeout)))
-        "-af" ,(concat "arnndn=m=" (expand-file-name "~/.local/share/rnnoise/sh.rnnn") 
-                       ",agate=threshold=0.05:range=0.03:attack=25:release=150"
-                       ",acompressor=threshold=0.125:ratio=10:attack=6:release=60"
-                       ",volume=7.5dB"
-                       ",alimiter=level_out=0.79:release=60")
-        "-ar" "16000"
-        "-y" ,output-file))
-
-(defun whisper--find-whispercpp-server ()
-    (expand-file-name "~/bin/whisper-server"))
-
-(defun whisper--model-file (&rest _)
-    (expand-file-name "~/.local/share/whisper-models/ggml-small.en.bin"))
-
-(setq whisper-server-mode 'local)) ;; whisper use package end
-
-
-;; ----------------------------------------------------------------------------------
-;; set whisper output directory
-;; ----------------------------------------------------------------------------------
-
-(with-eval-after-load 'whisper
-  (add-hook 'whisper-before-transcription-hook #'my-whisper-set-temp-filename))
-
-
-;; ----------------------------------------------------------------------------------
-;; whisper dictation and command modes
-;; ----------------------------------------------------------------------------------
-
-(with-eval-after-load 'whisper
-
-  (defvar sacha-whisper-current-mode 'command
-    "Active whisper mode: either 'command or 'dictation.")
-
-  (defun sacha-whisper-dictation-processor (text)
-    "Trim leading/trailing whitespace and explicitly insert the text."
-    (let ((clean-text (string-trim text "[ \t\n\r]+" nil)))
-      (when (> (length clean-text) 0)
-        (insert clean-text))))
-
-  (defun sacha-whisper-dispatcher (text)
-    "Route TEXT based on `sacha-whisper-current-mode'."
-    (if (eq sacha-whisper-current-mode 'dictation)
-        (sacha-whisper-dictation-processor text)
-      (speech-input-phony-process text)))
-
-  ;; Set the global handler
-  (setq whisper-insert-text-at-point #'sacha-whisper-dispatcher)
-
-  (defun sacha-whisper-command-mode (arg)
-    "Run Whisper in command mode."
-    (interactive "P")
-    (setq sacha-whisper-current-mode 'command)
-    (whisper-run arg))
-
-  (defun sacha-whisper-dictation-mode (arg)
-    "Run Whisper in pure dictation mode."
-    (interactive "P")
-    (setq sacha-whisper-current-mode 'dictation)
-    (whisper-run arg)))
-
-
-;; ----------------------------------------------------------------------------------
-;; display recording icons in the buffer
-;; ----------------------------------------------------------------------------------
-
-(defvar whisper--current-overlay nil
-  "Overlay to show whisper status at point.")
-
-(advice-add 'whisper--setup-mode-line :override
-  (lambda (command phase)
-    (when whisper-show-progress-in-mode-line
-      (with-current-buffer (or whisper--point-buffer (current-buffer))
-        (if (eq command :show)
-            (let ((pos (point)))
-              (when (and whisper--current-overlay
-                         (overlay-buffer whisper--current-overlay))
-                (delete-overlay whisper--current-overlay))
-              (setq whisper--current-overlay (make-overlay pos pos))
-              (let* ((ind (whisper--mode-line-indicator phase))
-                     (ind-string (cond
-                                   ((stringp ind) ind)
-                                   ((eq (car-safe ind) :eval) (eval (nth 1 ind)))
-                                   (t ""))))
-                ;; Removed the leading space inside the concat
-                (overlay-put whisper--current-overlay 'after-string
-                             (concat ind-string " "))))
-          (when whisper--current-overlay
-            (delete-overlay whisper--current-overlay)
-            (setq whisper--current-overlay nil)))))))
-
-
-;; ----------------------------------------------------------------------------------
-;; speech detection - vad
-;; ----------------------------------------------------------------------------------
-
-;; speech-input-vad
-(require 'speech-input-vad)
-
-;; silero-vad
-(require 'silero-vad)
-
-;; whisper and vad start
-(defun my-start-voice-control ()
-  "Explicitly start the Whisper server and Silero VAD on demand."
-  (interactive)
-  (require 'whisper)
-  ;; 1. Ensure the whisper server process is running
-  (unless (process-live-p (get-process "whisper-server"))
-    (whisper--ensure-server))
-  ;; 2. Set default mode and temp filename
-  (setq sacha-whisper-current-mode 'command)
-  (when (fboundp 'my-whisper-set-temp-filename)
-    (my-whisper-set-temp-filename))
-  ;; 3. Start Silero VAD
-  (speech-input-vad-start)
-  (message "Whisper server and VAD started! Ready for voice commands."))
-#+end_src
-
-** sox
-
-#+begin_src sh
-sox -t oss /dev/dsp3 -r 48000 -c 2 -b 16 -e signed-integer -t raw - rate 16000 channels 1 gain 5 | python3 vad_driver.py
-#+end_src
-
