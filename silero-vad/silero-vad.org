@@ -273,10 +273,13 @@ use whisper-server
 
   ;; dictation mode clean text
   (defun sacha-whisper-dictation-processor (text)
-    "Trim leading/trailing whitespace and explicitly insert the text."
-    (let ((clean-text (string-trim text "[ \t\n\r]+" nil)))
+    "Trim whitespace/newlines and insert text with proper spacing."
+    (let ((clean-text (string-trim text "[ \t\n\r]+" "[ \t\n\r]+")))
       (when (> (length clean-text) 0)
-        (insert clean-text))))
+        ;; Add a space before insertion if we aren't at beginning of line/file or after a space
+        (unless (or (bolp) (looking-back "[ \t\n]" 1))
+          (insert " "))
+        (insert clean-text " "))))
 
   ;; sacha-whisper-dispatcher
   (defun sacha-whisper-dispatcher (text)
