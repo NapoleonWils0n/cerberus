@@ -326,6 +326,64 @@ use whisper-server
 
 
 ;; ----------------------------------------------------------------------------------
+;; command mode and dictation mode speech commands
+;; ----------------------------------------------------------------------------------
+
+  ;; Regexp matching the voice trigger to exit dictation mode back to command mode
+  (defvar my/whisper-exit-dictation-regexp
+      "\\`command mode\\'"
+      "Normalized phrase regexp that switches from dictation back to command mode.")
+
+  ;; Normalize transcribed text (lowercase, strip punctuation, trim spaces) for trigger matching
+  (defun my/whisper--normalize-phrase (text)
+    "Lowercase TEXT, strip punctuation, and trim surrounding whitespace."
+    (string-trim
+     (replace-regexp-in-string
+      "[[:punct:]]+" ""
+      (downcase (or text "")))))
+
+  ;; Display a command/mode label in mangobar and schedule it to clear automatically
+  (defun my/mangobar-whisper-show-cmd (label)
+    "Display LABEL in mangobar and schedule clearing it."
+    (setq my/mangobar-whisper-last-cmd (string-trim (format "%s" label)))
+    (when (fboundp 'my/mangobar-whisper-write)
+      (my/mangobar-whisper-write
+       (format " %s" my/mangobar-whisper-last-cmd)))
+    (when (fboundp 'my/mangobar-whisper--schedule-clear)
+      (my/mangobar-whisper--schedule-clear)))
+  
+  ;; Intercept "command mode" during dictation and switch back instead of inserting text
+  (defun my/whisper-dictation-exit-advice (orig-fun text)
+    "Switch to command mode if TEXT matches trigger phrase; otherwise call ORIG-FUN."
+    (if (string-match-p my/whisper-exit-dictation-regexp
+                        (my/whisper--normalize-phrase text))
+        (progn
+          (my/whisper-set-mode 'command)
+          (my/mangobar-whisper-show-cmd "command mode"))
+      (funcall orig-fun text)))
+  
+  ;; Attach dictation exit handling to the dictation processor
+  (advice-add 'sacha-whisper-dictation-processor :around #'my/whisper-dictation-exit-advice)
+  
+  ;; Update mangobar whenever Whisper switches to dictation or command mode
+  (defun my/mangobar-whisper-on-mode-change (mode)
+    "Show mode switch in mangobar when MODE changes to 'dictation or 'command."
+    (pcase mode
+      ('dictation (my/mangobar-whisper-show-cmd "dictation mode"))
+      ('command (my/mangobar-whisper-show-cmd "command mode"))))
+  
+  ;; Show mode changes after my/whisper-set-mode runs
+  (advice-add 'my/whisper-set-mode :after #'my/mangobar-whisper-on-mode-change)
+  
+  ;; Keep "dictation mode" visible in mangobar after phony command evaluation finishes
+  (advice-add 'my/mangobar-whisper-after-phony :after
+              (lambda (&rest _)
+                (when (and (boundp 'sacha-whisper-current-mode)
+                           (eq sacha-whisper-current-mode 'dictation))
+                  (my/mangobar-whisper-show-cmd "dictation mode"))))
+
+
+;; ----------------------------------------------------------------------------------
 ;; speech detection - vad
 ;; ----------------------------------------------------------------------------------
 
@@ -1383,6 +1441,28 @@ unless the buffer is read-only."
          (docstring (format "Jump to bookmark %s." bm-name)))
     (eval `(phony-defun ,sym-name (,bm-name)
              (bookmark-jump ,bm-name)))))
+
+
+;; ----------------------------------------------------------------------------------
+;; command and dictation modes
+;; ----------------------------------------------------------------------------------
+
+;; Set the active Whisper mode ('command or 'dictation) 
+(defun my/whisper-set-mode (mode)
+  "Switch Whisper between 'command and 'dictation MODE."
+  (setq sacha-whisper-current-mode mode)
+  (message "Whisper mode: %s" mode))
+
+;; Voice command to enter dictation mode
+(phony-defun sacha-phony-dictation-mode ("dictation mode")
+  "Switch Whisper to dictation mode."
+  (my/whisper-set-mode 'dictation))
+
+;; Voice command to enter command mode
+(phony-defun sacha-phony-command-mode ("command mode")
+  "Switch Whisper to command mode."
+  (my/whisper-set-mode 'command))
+
 
 ;; ----------------------------------------------------------------------------------
 ;; MangoWM window manager - layouts
