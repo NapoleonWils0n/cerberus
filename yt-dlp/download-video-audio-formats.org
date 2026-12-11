@@ -1,0 +1,16 @@
+#+STARTUP: showall
+* yt-dlp download video and audio formats
+
+Find the available formats
+
+#+begin_src sh
+yt-dlp -F 'url'
+#+end_src
+
+Find the video and audio formats you want
+
+Specify the video and audio formats with a +
+
+#+begin_src sh
+yt-dlp -f '313+251-1' 'url'
+#+end_src
