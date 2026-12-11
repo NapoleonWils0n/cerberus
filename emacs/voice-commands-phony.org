@@ -1111,3 +1111,35 @@ Takes a full screenshot of the external monitor display (DP-3) via grim
 #+begin_example
 screenshot monitor
 #+end_example
+
+**** volume up
+
+Increase volume
+
+#+begin_example
+volume up
+#+end_example
+
+**** volume down
+
+Decrease volume
+
+#+begin_example
+volume down
+#+end_example
+
+**** volume mute
+
+Toggle volume mute
+
+#+begin_example
+volume mute
+#+end_example
+
+**** toggle play
+
+playerctl toggle play
+
+#+begin_example
+toggle play
+#+end_example

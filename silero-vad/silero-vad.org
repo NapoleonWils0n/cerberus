@@ -1740,6 +1740,26 @@ unless the buffer is read-only."
   "Screenshot monitor"
   (call-process "grim" nil 0 nil "-o" "DP-3"))
 
+;; volume up
+(phony-defun sacha-phony-shell-volume-up ("volume up")
+  "Volume up"
+  (call-process "/usr/sbin/mixer" nil 0 nil "vol=+5%:+5%"))
+
+;; volume up
+(phony-defun sacha-phony-shell-volume-down ("volume down")
+  "Volume down"
+  (call-process "/usr/sbin/mixer" nil 0 nil "vol=-5%:-5%"))
+
+;; toggle volume mute
+(phony-defun sacha-phony-shell-volume-mute ("volume mute")
+  "Volume mute"
+  (call-process "/usr/sbin/mixer" nil 0 nil "vol.mute=^"))
+
+;; playerctl - toggle play-pause
+(phony-defun sacha-phony-shell-playerctl-play-pause ("toggle play")
+  "Toggle play pause"
+  (call-process "playerctl" nil 0 nil "play-pause"))
+
 
 ;; ----------------------------------------------------------------------------------
 ;; fix common voice errors
