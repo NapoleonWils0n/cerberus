@@ -1,0 +1,86 @@
+#+STARTUP: showall
+* nv-sglrun build the latest version
+** nv-sglrun build
+
+build the latest version of nv-sglrun to fix issue not in the current package
+
+create the ~/git directory
+
+#+begin_src sh
+mkdir -p ~/git
+#+end_src
+
+change into the ~/git directory
+
+#+begin_src sh
+cd ~/git
+#+end_src
+
+clone the libc6-shim repository
+
+#+begin_src sh
+git clone https://github.com/shkhln/libc6-shim.git
+#+end_src
+
+change into the libc6-shim directory
+
+#+begin_src sh
+cd libc6-shim
+#+end_src
+
+make
+
+#+begin_src sh
+make
+#+end_src
+
+** set programs to use the new build of nv-sglrun
+*** mpv
+
+#+begin_src sh
+#!/bin/sh
+
+#===============================================================================
+# mpv wrapper script to use nv-sglrun and nvdec-copy
+#===============================================================================
+
+#===============================================================================
+# ~/.config/mpv/mpv.conf
+# vo=gpu
+# gpu-context=wayland
+# hwdec=nvdec-copy
+#===============================================================================
+
+#===============================================================================
+# run the wrapper-freebsd script
+#===============================================================================
+
+# nv-sglrun package
+#exec nv-sglrun /usr/local/bin/mpv "${@}" 
+
+# nv-sglrun new build
+exec "${HOME}/git/libc6-shim/bin/nv-sglrun" /usr/local/bin/mpv "${@}" 
+#+end_src
+
+*** obs studio
+
+#+begin_example
+~/.local/share/applications/
+#+end_example
+
+#+begin_src conf
+[Desktop Entry]
+Version=1.0
+Name=OBS
+GenericName=Streaming/Recording Software
+Comment=Free and Open Source Streaming/Recording Software
+#Exec=sh -c 'LD_LIBMAP="`nv-sglrun printenv LD_LIBMAP | grep -v libGL`" obs --websocket_ipv4_only'
+Exec=sh -c 'LD_LIBMAP="`~/git/libc6-shim/bin/nv-sglrun printenv LD_LIBMAP | grep -v libGL`" obs --websocket_ipv4_only'
+#Exec=obs --websocket_ipv4_only
+Icon=com.obsproject.Studio
+Terminal=false
+Type=Application
+Categories=AudioVideo;Recorder;
+StartupNotify=true
+StartupWMClass=obs
+#+end_src
