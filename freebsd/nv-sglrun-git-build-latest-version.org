@@ -4,7 +4,7 @@
 
 build the latest version of nv-sglrun to fix issue not in the current package
 
-create the ~/git directory
+create the ~/git/build directory
 
 #+begin_src sh
 mkdir -p ~/git/build
