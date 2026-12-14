@@ -7,13 +7,13 @@ build the latest version of nv-sglrun to fix issue not in the current package
 create the ~/git directory
 
 #+begin_src sh
-mkdir -p ~/git
+mkdir -p ~/git/build
 #+end_src
 
-change into the ~/git directory
+change into the ~/git/build/ directory
 
 #+begin_src sh
-cd ~/git
+cd ~/git/build/
 #+end_src
 
 clone the libc6-shim repository
@@ -34,53 +34,51 @@ make
 make
 #+end_src
 
-** set programs to use the new build of nv-sglrun
-*** mpv
+** create the bin directory in your home
+
+#+begin_src sh
+mkdir -p ~/bin
+#+end_src
+
+** zsh shell path
+
+edit your ~/.zshenv file
+
+#+begin_src sh
+vi ~/.zshenv
+#+end_src
+
+set your bin directory to come first in the shell path
+
+#+begin_src conf
+typeset -U PATH path
+path=("$HOME/bin" "$HOME/.local/bin" "/usr/local/bin" "$path[@]")
+export PATH
+#+end_src
+
+** create nv-sglrun script
+
+#+begin_src sh
+vi ~/bin/nv-sglrun
+#+end_src
 
 #+begin_src sh
 #!/bin/sh
 
 #===============================================================================
-# mpv wrapper script to use nv-sglrun and nvdec-copy
+# nv-sglrun local build from git
+# mkdir -p ~/git/build/
+# cd ~/git/build/
+# git clone https://github.com/shkhln/libc6-shim.git
+# cd libc6-shim
+# make
 #===============================================================================
 
-#===============================================================================
-# ~/.config/mpv/mpv.conf
-# vo=gpu
-# gpu-context=wayland
-# hwdec=nvdec-copy
-#===============================================================================
-
-#===============================================================================
-# run the wrapper-freebsd script
-#===============================================================================
-
-# nv-sglrun package
-#exec nv-sglrun /usr/local/bin/mpv "${@}" 
-
-# nv-sglrun new build
-exec "${HOME}/git/libc6-shim/bin/nv-sglrun" /usr/local/bin/mpv "${@}" 
+exec "${HOME}/git/build/libc6-shim/bin/nv-sglrun" "${@}" 
 #+end_src
 
-*** obs studio
+make the script executable
 
-#+begin_example
-~/.local/share/applications/
-#+end_example
-
-#+begin_src conf
-[Desktop Entry]
-Version=1.0
-Name=OBS
-GenericName=Streaming/Recording Software
-Comment=Free and Open Source Streaming/Recording Software
-#Exec=sh -c 'LD_LIBMAP="`nv-sglrun printenv LD_LIBMAP | grep -v libGL`" obs --websocket_ipv4_only'
-Exec=sh -c 'LD_LIBMAP="`~/git/libc6-shim/bin/nv-sglrun printenv LD_LIBMAP | grep -v libGL`" obs --websocket_ipv4_only'
-#Exec=obs --websocket_ipv4_only
-Icon=com.obsproject.Studio
-Terminal=false
-Type=Application
-Categories=AudioVideo;Recorder;
-StartupNotify=true
-StartupWMClass=obs
+#+begin_src sh
+chmod +x ~/bin/nv-sglrun
 #+end_src
