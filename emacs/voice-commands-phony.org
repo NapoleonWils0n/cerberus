@@ -768,6 +768,72 @@ Toggles the dedicated side-window listing all voice commands and docstrings.
 Voice commmands sidebar
 #+end_example
 
+*** dired
+**** sort by size
+
+Dired sort files by file size
+
+#+begin_example
+sort by size
+#+end_example
+
+**** details mode
+
+Dired toggle file details mode
+
+#+begin_example
+details mode
+#+end_example
+
+**** mark files
+
+dired mark files by extension
+
+#+begin_example
+mark files
+#+end_example
+
+*** mpv
+**** mpv toggle play
+
+mpv toggle play/pause
+
+#+begin_example
+mpv toggle play
+#+end_example
+
+**** mpv quit
+
+mpv quit
+
+#+begin_example
+mpv quit
+#+end_example
+
+**** mpv play file
+
+mpv play file under cursor in dired
+
+#+begin_example
+mpv play file
+#+end_example
+
+**** mpv play marked files
+
+mpv play marked files in dired
+
+#+begin_example
+mpv play marked files
+#+end_example
+
+*** thumbnails
+
+ffmpeg thumbnailer in dired
+
+#+begin_example
+thumbnails
+#+end_example
+
 *** bookmarks 
 
 Generates spoken commands dynamically based on entries inside standard Emacs ~bookmark-alist~.
