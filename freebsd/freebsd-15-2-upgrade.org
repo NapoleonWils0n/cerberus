@@ -62,6 +62,49 @@ find /etc /usr/local/etc -name '*.pkgnew' -ls
 
 If they exist, compare them with the deployed version (e.g., diff /etc/rc.conf /etc/rc.conf.pkgnew) and merge any necessary changes.
 
+New changes
+
+*** group
+
+#+begin_example
+/etc/group
+#+end_example
+
+add the new audio group
+
+#+begin_src sh
+doas pw groupadd audio -g 43
+#+end_src
+
+remove the group.pkgnew file
+
+#+begin_src sh
+doas rm -i /etc/group.pkgnew
+#+end_src
+
+*** login.conf
+
+Edit /etc/login.conf
+
+#+begin_src sh
+doas vi /etc/login.conf
+#+end_src
+
+and add :pipebuf=unlimited:\
+right below :umtxp=unlimited:\
+
+Rebuild the login capability database and remove
+
+#+begin_src sh
+doas cap_mkdb /etc/login.conf
+#+end_src
+
+remove login.conf.pkgnew
+
+#+begin_src sh
+doas rm -i /etc/login.conf.pkgnew
+#+end_src
+
 ** Upgrade the Boot Loader
 
 AArch64 systems always use the UEFI boot loader.
