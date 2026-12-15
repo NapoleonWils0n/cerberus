@@ -1,0 +1,135 @@
+#+STARTUP: content
+* freebsd 15.2 upgrade
+** resources
+
+[[https://www.freebsd.org/releases/15.2R/upgrading/]]
+
+** Upgrading with Base System Packages
+
+Systems deployed with a packaged base system are upgraded via pkg(8).
+
+Systems running 15.1-RELEASE can be upgraded as follows:
+
+Snapshot the Current Installation
+
+If booting from ZFS, take a recursive snapshot of the functioning system named with the current date:
+
+#+begin_src sh
+doas bectl create -r pre-15.2
+#+end_src
+
+The boot loader offers a menu to boot from this if the upgrade needs to be rolled back.
+
+** Upgrade the Installed System
+
+Before upgrading to a new release, ensure the installed system is up to date:
+
+#+begin_src sh
+doas pkg upgrade -r FreeBSD-base
+#+end_src
+
+** Upgrade the Base System
+
+#+begin_src sh
+doas pkg -oABI=FreeBSD:15:$(uname -p) -oOSVERSION=1502000 upgrade -r FreeBSD-base
+#+end_src
+
+After the upgrade, review any messages printed by pkg(8).
+
+Some packages may require additional configuration steps such as running service <name> setup.
+
+Follow those instructions as needed.
+
+** Upgrade Third‑party Kernel Modules
+
+If third party kernel modules are installed, they must also be upgraded with the base system:
+
+#+begin_src sh
+doas pkg upgrade -r FreeBSD-ports-kmods
+#+end_src
+
+If the installation is not using these, pkg(8) will reply accordingly.
+
+** Check for Failed Configuration Updates
+
+If pkg(8) is unable to merge configuration file updates, it will install the new configuration as a .pkgnew file.
+
+Check for them with the following command:
+
+#+begin_src sh
+find /etc /usr/local/etc -name '*.pkgnew' -ls
+#+end_src
+
+If they exist, compare them with the deployed version (e.g., diff /etc/rc.conf /etc/rc.conf.pkgnew) and merge any necessary changes.
+
+** Upgrade the Boot Loader
+
+AArch64 systems always use the UEFI boot loader.
+
+To determine which boot loader to update on AMD64 systems, run the following command:
+
+#+begin_src sh
+sysctl machdep.bootmethod
+#+end_src
+
+** Upgrading the UEFI Boot Loader
+
+Identifying the ESP
+
+Identify the EFI System Partition (ESP) where the boot loader resides by executing the following command:
+
+#+begin_src sh
+doas efibootmgr -v
+#+end_src
+
+The output should be similar to the following:
+
+#+begin_example
+Boot to FW : false
+BootCurrent: 0001
+Timeout    : 0 seconds
+BootOrder  : 0001
++Boot0001* UEFI: Micron 2300 NVMe 1024GB, Partition 1 HD(1,GPT,01b224cb-3a84-11f1-93f9-0050b610e975,0x28,0x82000)/File(\EFI\Boot\BootX64.efi)
+                                                         gpt/efiboot0:/EFI/Boot/BootX64.efi /boot/efi//EFI/Boot/BootX64.efi
+                                                     VenHw(2d6447ef-3bc9-41a0-ac19-4d51d01b4ce6,4d006900630072006f006e002000320033003000300020004e0056004d00650020003100300032003400470042000000)
+
+
+Unreferenced Variables:
+ Boot0006  FreeBSD HD(1,GPT,56ac6e30-904d-11ee-88b9-0050b610e975,0x28,0x82000)/File(\efi\freebsd\loader.efi)
+ Boot0000* ubuntu HD(1,GPT,b3006ff6-1fa2-4aad-9ec6-8b7437b4545f,0x800,0x100000)/File(\EFI\ubuntu\shimx64.efi)
+#+end_example
+
+The active boot loader entry is preceded with a plus (+) character.
+
+Note the location of the bootloader, in this case EFI/freebsd/loader.efi on nda0p1, though systems vary.
+
+** Mounting the ESP
+
+If the ESP is not already mounted at /boot/efi, mount the partition listed in the efibootmgr output:
+
+#+begin_src sh
+doas mount_msdosfs /dev/nda0p1 /boot/efi
+#+end_src
+
+** Install the Boot Loader
+
+On AMD64 systems, upgrade the boot loader in the configured and default positions by executing the following commands:
+
+#+begin_src sh
+doas cp /boot/loader.efi /boot/efi/EFI/freebsd/loader.efi
+#+end_src
+
+#+begin_src sh
+doas cp /boot/loader.efi /boot/efi/EFI/boot/bootx64.efi
+#+end_src
+
+Note that some installations may have reversed case (e.g. EFI/BOOT/BOOTX64.EFI) or may not have freebsd/loader.efi.
+
+** Finish
+
+Reboot
+
+#+begin_src sh
+doas shutdown -r now
+#+end_src
+
