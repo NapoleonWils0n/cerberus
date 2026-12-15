@@ -76,6 +76,12 @@ add the new audio group
 doas pw groupadd audio -g 43
 #+end_src
 
+add yourself to the audio group
+
+#+begin_src sh
+doas pw groupmod audio -m djwilcox
+#+end_src
+
 remove the group.pkgnew file
 
 #+begin_src sh
