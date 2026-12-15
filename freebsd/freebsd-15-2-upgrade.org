@@ -76,11 +76,31 @@ add the new audio group
 doas pw groupadd audio -g 43
 #+end_src
 
-add yourself to the audio group
+add yourself to the audio group, replace djwilcox with your username
 
 #+begin_src sh
 doas pw groupmod audio -m djwilcox
 #+end_src
+
+note the mixer mute option has changed from using a caret to toggle mute
+
+and now has the following options
+
+#+begin_example
+dev.mute                    off|on|toggle
+#+end_example
+
+#+begin_src sh
+mixer vol.mute=toggle
+#+end_src
+
+#+begin_example
+The dev.mute control (un)mutes a device.  The following values are
+available:
+      off         unmutes dev
+      on          mutes dev
+      toggle      toggles the mute of dev
+#+end_example
 
 remove the group.pkgnew file
 
