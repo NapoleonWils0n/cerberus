@@ -1833,7 +1833,7 @@ unless the buffer is read-only."
 ;; toggle volume mute
 (phony-defun sacha-phony-shell-volume-mute ("volume mute")
   "Volume mute"
-  (call-process "/usr/sbin/mixer" nil 0 nil "vol.mute=^"))
+  (call-process "/usr/sbin/mixer" nil 0 nil "vol.mute=toggle"))
 
 ;; playerctl - toggle play-pause
 (phony-defun sacha-phony-shell-playerctl-play-pause ("toggle play")
