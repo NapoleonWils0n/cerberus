@@ -842,6 +842,71 @@ Generates spoken commands dynamically based on entries inside standard Emacs ~bo
 <bookmark-name>
 #+end_example
 
+** wtype
+*** control l
+
+Execute control l
+
+#+begin_example
+control l
+#+end_example
+
+*** control k
+
+Execute control k
+
+#+begin_example
+control k
+#+end_example
+
+*** control a
+
+Execute control a
+
+#+begin_example
+control a
+#+end_example
+
+*** control t
+
+Execute control t
+
+#+begin_example
+control t
+#+end_example
+
+*** control w
+
+Execute control w
+
+#+begin_example
+control w
+#+end_example
+
+*** escape
+
+Execute escape
+
+#+begin_example
+escape
+#+end_example
+
+*** enter
+
+Execute enter
+
+#+begin_example
+enter
+#+end_example
+
+*** delete
+
+Execute delete
+
+#+begin_example
+delete
+#+end_example
+
 ** mangowm
 *** layout <layout>
 

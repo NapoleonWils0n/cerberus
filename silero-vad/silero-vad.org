@@ -185,6 +185,24 @@ use whisper-server
 
 #+begin_src emacs-lisp
 ;; ----------------------------------------------------------------------------------
+;; phony
+;; ----------------------------------------------------------------------------------
+
+;; phony with sacha's changes
+(use-package phony
+  :init
+  (server-mode 1)
+	(setq phony-export-function #'ignore)  ; don't actually use Talon for the recognition
+	(setq phony-parser-literal-comparator #'sacha-phony-compare-literal)
+  :config
+  (phony-mode 1))
+
+
+;; phony additional commands
+;; ~/.config/emacs/lisp/phony-speech-commands.el
+(require 'phony-speech-commands) 
+
+;; ----------------------------------------------------------------------------------
 ;; whisper-cpp
 ;; ----------------------------------------------------------------------------------
 
@@ -318,11 +336,34 @@ use whisper-server
             'dictation))
     (message "Whisper mode: %s" sacha-whisper-current-mode))
 
- ;; override evil control z to use toggling command and dictation modes
- (with-eval-after-load 'evil
-   (dolist (map (list evil-normal-state-map evil-insert-state-map
-                      evil-visual-state-map evil-motion-state-map))
-     (define-key map (kbd "C-z") #'my/whisper-toggle-mode)))
+
+;; ----------------------------------------------------------------------------------
+;; wtype type text
+;; ----------------------------------------------------------------------------------
+
+(defun my/wtype-format-typed-text (str)
+  "Format STR for typing via wlrctl, turning spoken 'dot'/'period' into '.'."
+  (let* ((s (downcase (string-trim (or str ""))))
+         ;; Remove leading/trailing quotes or commas/question/exclamation marks, keep dots
+         (s (replace-regexp-in-string "^[[:space:]\"',!?]+\\|[[:space:]\"',!?]+$" "" s))
+         ;; Replace " dot " or " period " (and trailing/leading " dot"/" period") with "."
+         (s (replace-regexp-in-string "[[:space:]]+\\(dot\\|period\\)[[:space:]]+" "." s))
+         (s (replace-regexp-in-string "[[:space:]]+\\(dot\\|period\\)\\'" "." s))
+         ;; Remove spaces immediately around dots for URLs/domains like "reddit.com"
+         (s (replace-regexp-in-string "[[:space:]]*\\.[[:space:]]*" "." s)))
+    (string-trim s)))
+
+(defun my/wtype-intercept-type (orig-fun text)
+  "Type TEXT after \"type \" via `wtype'."
+  (let ((trimmed (string-trim (or text ""))))
+    (if (string-match "\\`[Tt]ype[[:space:]]+\\(.+\\)\\'" trimmed)
+        (let ((formatted (my/wtype-format-typed-text (match-string 1 trimmed))))
+          (when (> (length formatted) 0)
+            (call-process "wtype" nil nil nil "--" formatted))
+          "")
+      (funcall orig-fun text))))
+
+(advice-add 'speech-input-phony-process :around #'my/wtype-intercept-type)
 
 
 ;; ----------------------------------------------------------------------------------
