@@ -1589,30 +1589,21 @@ unless the buffer is read-only."
 ;; wtype commands - doas pkg install wtype
 ;; ----------------------------------------------------------------------------------
 
-;; control l
-(phony-defun sacha-phony-wtype-ctrl-l ("control l")
-  "Send Ctrl+l via wtype."
-  (call-process "wtype" nil nil nil "-M" "ctrl" "l" "-m" "ctrl"))
+;; control dictionary
+(phony-define-dictionary my-wtype-ctrl-keys
+  "Keys allowed for Ctrl+KEY via wtype."
+  '(("l" . "l")
+    ("k" . "k")
+    ("a" . "a")
+    ("t" . "t")
+    ("w" . "w")
+    ("c" . "c")
+    ("v" . "v")))
 
-;; control k
-(phony-defun sacha-phony-wtype-ctrl-k ("control k")
-  "Send Ctrl+k via wtype."
-  (call-process "wtype" nil nil nil "-M" "ctrl" "k" "-m" "ctrl"))
-
-;; control a
-(phony-defun sacha-phony-wtype-ctrl-a ("control a")
-  "Send Ctrl+a via wtype."
-  (call-process "wtype" nil nil nil "-M" "ctrl" "a" "-m" "ctrl"))
-
-;; control t
-(phony-defun sacha-phony-wtype-ctrl-t ("control t")
-  "Send Ctrl+t via wtype."
-  (call-process "wtype" nil nil nil "-M" "ctrl" "t" "-m" "ctrl"))
-
-;; control w
-(phony-defun sacha-phony-wtype-ctrl-w ("control w")
-  "Send Ctrl+w via wtype."
-  (call-process "wtype" nil nil nil "-M" "ctrl" "w" "-m" "ctrl"))
+;; control commands
+(phony-defun my-phony-wtype-ctrl ("control" my-wtype-ctrl-keys)
+  "Send Ctrl+KEY via wtype."
+  (call-process "wtype" nil nil nil "-M" "ctrl" my-wtype-ctrl-keys "-m" "ctrl"))
 
 ;; Escape (native Escape key via libxkbcommon)
 (phony-defun sacha-phony-type-escape ("escape")

@@ -1586,6 +1586,41 @@ unless the buffer is read-only."
   (my/whisper-set-mode 'command))
 
 ;; ----------------------------------------------------------------------------------
+;; wtype commands - doas pkg install wtype
+;; ----------------------------------------------------------------------------------
+
+;; control dictionary
+(phony-define-dictionary my-wtype-ctrl-keys
+  "Keys allowed for Ctrl+KEY via wtype."
+  '(("l" . "l")
+    ("k" . "k")
+    ("a" . "a")
+    ("t" . "t")
+    ("w" . "w")
+    ("c" . "c")
+    ("v" . "v")))
+
+;; control commands
+(phony-defun my-phony-wtype-ctrl ("control" my-wtype-ctrl-keys)
+  "Send Ctrl+KEY via wtype."
+  (call-process "wtype" nil nil nil "-M" "ctrl" my-wtype-ctrl-keys "-m" "ctrl"))
+
+;; Escape (native Escape key via libxkbcommon)
+(phony-defun sacha-phony-type-escape ("escape")
+  "Send Escape via wtype."
+  (call-process "wtype" nil nil nil "-k" "Escape"))
+
+;; enter
+(phony-defun sacha-phony-wtype-enter ("enter")
+  "Send Return via wtype."
+  (call-process "wtype" nil nil nil "-k" "Return"))
+
+;; delete
+(phony-defun sacha-phony-wtype-delete ("delete")
+  "Send BackSpace via wtype."
+  (call-process "wtype" nil nil nil "-k" "BackSpace"))
+
+;; ----------------------------------------------------------------------------------
 ;; MangoWM window manager - layouts
 ;; ----------------------------------------------------------------------------------
 

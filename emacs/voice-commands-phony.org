@@ -843,44 +843,12 @@ Generates spoken commands dynamically based on entries inside standard Emacs ~bo
 #+end_example
 
 ** wtype
-*** control l
+*** control commands
 
-Execute control l
-
-#+begin_example
-control l
-#+end_example
-
-*** control k
-
-Execute control k
+Execute control commands
 
 #+begin_example
-control k
-#+end_example
-
-*** control a
-
-Execute control a
-
-#+begin_example
-control a
-#+end_example
-
-*** control t
-
-Execute control t
-
-#+begin_example
-control t
-#+end_example
-
-*** control w
-
-Execute control w
-
-#+begin_example
-control w
+control l, k, a, t, w, c, v
 #+end_example
 
 *** escape
