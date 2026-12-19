@@ -450,6 +450,22 @@ use whisper-server
   (speech-input-vad-start)
   (message "Whisper server and VAD started! Ready for voice commands."))
 
+;; stop the local whisper server and remove the mic icon
+(defun my-stop-voice-control ()
+  "Stop Silero VAD, the local Whisper server, and clear the record icon."
+  (interactive)
+  (speech-input-vad-stop)
+  (when (and (boundp 'whisper--server-process)
+             (process-live-p whisper--server-process))
+    (delete-process whisper--server-process)
+    (setq whisper--server-process nil))
+  (when (fboundp 'whisper--setup-mode-line)
+    (whisper--setup-mode-line :hide 'recording)
+    (whisper--setup-mode-line :hide 'transcribing))
+  (when (fboundp 'my/mangobar-whisper-clear)
+    (my/mangobar-whisper-clear))
+  (message "VAD and Whisper server stopped."))
+
 
 ;; ----------------------------------------------------------------------------------
 ;; mangobar
@@ -1584,6 +1600,23 @@ unless the buffer is read-only."
 (phony-defun sacha-phony-command-mode ("command mode")
   "Switch Whisper to command mode."
   (my/whisper-set-mode 'command))
+
+;; ----------------------------------------------------------------------------------
+;; voice detection on or off
+;; ----------------------------------------------------------------------------------
+
+;; vad dictionary
+(phony-define-dictionary vad-on-or-off
+  "t or nil."
+  `(("on" . t)
+    ("off" . nil)))
+
+;; detect voice on or off function
+(phony-defun sacha-phony-detect-voice-on ("voice detect" (state vad-on-or-off))
+  (if state
+      (my-start-voice-control)
+    (my-stop-voice-control)))
+
 
 ;; ----------------------------------------------------------------------------------
 ;; wtype commands - doas pkg install wtype

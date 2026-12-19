@@ -842,6 +842,30 @@ Generates spoken commands dynamically based on entries inside standard Emacs ~bo
 <bookmark-name>
 #+end_example
 
+*** dictation mode
+
+Start dictation mode
+
+#+begin_example
+dictation mode
+#+end_example
+
+*** command mode
+
+Start command mode
+
+#+begin_example
+command mode
+#+end_example
+
+*** voice detect on/off
+
+Turn voice dectection on or off
+
+#+begin_example
+voice detect on/off
+#+end_example
+
 ** wtype
 *** control commands
 
