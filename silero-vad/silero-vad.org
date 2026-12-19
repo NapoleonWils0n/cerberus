@@ -1870,7 +1870,7 @@ unless the buffer is read-only."
 ;; ----------------------------------------------------------------------------------
 
 ;; invidious play url from clipboard
-(phony-defun sacha-phony-shell-invidious-clipboard ("invidious clipboard")
+(phony-defun sacha-phony-shell-invidious-clipboard ("play clipboard")
   "invidious play url from clipboard"
   (my-mpv-play-invidious-clipboard))
 
