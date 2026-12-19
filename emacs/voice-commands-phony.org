@@ -1171,12 +1171,12 @@ Jump Mode for MangoWM
 #+end_example
 
 ** shell commands
-**** invidious clipboard
+**** play clipboard
 
 Grabs YouTube URL from system clipboard, rewrites it to local Invidious server, and streams via MPV
 
 #+begin_example
-invidious play url from clipboard
+play clipboard
 #+end_example
 
 **** mpv clipboard
@@ -1184,7 +1184,7 @@ invidious play url from clipboard
 Takes the video URL currently stored on the system clipboard and plays or queues it in MPV[cite: 9].
 
 #+begin_example
-mpv play url from clipboard
+mpv clipboard
 #+end_example
 
 **** pinch
@@ -1192,7 +1192,7 @@ mpv play url from clipboard
 Pastes clipboard contents to MPD socket using ~pinch~ script[cite: 9].
 
 #+begin_example
-Pinch send url from clipboard to mpd
+pinch
 #+end_example
 
 **** screenshot laptop
@@ -1200,7 +1200,7 @@ Pinch send url from clipboard to mpd
 Takes a full screenshot of the laptop display (eDP-1) via grim
 
 #+begin_example
-Screenshot laptop
+screenshot laptop
 #+end_example
 
 **** screenshot monitor
