@@ -3,6 +3,64 @@
 ** resources
 
 [[https://sachachua.com/blog/2026/12/update-task-status-when-process-is-finished/]]
+
+** notes
+
+wait-for-pid is new function from Sacha Chua for Emacs org mode that prompts for a process to monitor, sets the current task status to running, and then sets it to ready when the process is finished.
+
+The way wait-for-pid works is you create a to do item in a org file,
+run the wait-for-pid function (which you could bind to a keyboard shortcut) this opens a consult buffer where you can select any process running on your system to monitor, the org todo status is then updated to Running and when the process has finished its updated to Ready.
+
+With the help of Gemini i have made 2 minor changes, the properties drawer now shows the name of the monitored process as well as its pid, and the logbook is updated to show the change from Running to Ready.
+
+On Linux the function uses waitpid, i have also created a version for Freebsd that use pwait and on Openbsd which doesnt have waitpid or pwait Gemini created some C code to create a binary called pwait that does the same thing as on Freebsd.
+
+You can monitor any process on the systemm either started from within Emacs for example by running a function or org babel source code block, code running in the terminal, you can also send org babel source code blocks to the terminal using emamux.
+
+Note you need the consult packages installed
+
+You can also use taskspooler to queue commands to be executed sequentially and monitor the process as well
+
+Resources:
+
+wait-for-pid github notes for Linux, Freebsd and Openbsd
+
+[[https://github.com/NapoleonWils0n/cerberus/blob/master/emacs/wait-for-pid.org]]
+
+taskspooler
+
+[[https://github.com/justanhduc/task-spooler]]
+
+emacs consult
+
+[[https://github.com/minad/consult]]
+
+freebsd emacs init.el
+
+[[https://github.com/NapoleonWils0n/freebsd-dotfiles-xps/blob/master/.config/emacs/init.el#L794]]
+
+debian emacs init.el
+
+[[https://github.com/NapoleonWils0n/debian-dotfiles/blob/master/.config/emacs/init.el#L766]]
+
+openbsd emacs init.el
+
+[[https://github.com/NapoleonWils0n/openbsd-dotfiles-macbook/blob/master/.config/emacs/init.el#L788]]
+
+openbsd pwait emulates pwait on Freebsd
+
+click the download icon on github to download the file
+
+[[https://github.com/NapoleonWils0n/openbsd-bin-macbook/blob/master/pwait]]
+
+Sacha Chua on github
+
+[[https://github.com/sachac?tab=repositories]]
+
+Sacha Chua emacs config
+
+[[https://sachachua.com/dotemacs/index.htm]]
+
 ** init.el lexical-binding
 
 make sure you emacs init.el start with lexical-binding
@@ -12,7 +70,13 @@ make sure you emacs init.el start with lexical-binding
 #+end_src
 
 ** freebsd
+*** pwait
+
+On Freebsd we use pwait to monitor processes
+
 *** init.el
+
+freebsd emacs init.el
 
 #+begin_src emacs-lisp
     (require 'org-id)
@@ -76,7 +140,13 @@ make sure you emacs init.el start with lexical-binding
 #+end_src
 
 ** openbsd
+*** pwait
+
+On Openbsd we use some C code to create a pwait binary to monitor system processes
+
 *** init.el
+
+openbsd init.el
 
 #+begin_src emacs-lisp
     (require 'org-id)
@@ -164,13 +234,59 @@ int main(int argc, char *argv[]) {
 Compile it once with
 
 #+begin_src sh
-cc -O2 -o ~/bin/pwait pwait.c
+cc -O2 -o pwait pwait.c
 #+end_src
 
-since ~/bin is already in your exec-path in init_2.el,
+*** bin directory
+
+create a bin directory in your home
+
+#+begin_src sh
+mkdir -p ~/bin
+#+end_src
+
+make sure to add bin directory to your emacs.init
+
+#+begin_src emacs-lisp
+;; exec-path add local bin directory
+(dolist (path '("~/bin" "/usr/local/bin"))
+  (add-to-list 'exec-path path))
+#+end_src
+
+edit your ~/.zshenv
+
+add your bin directory to your shell path
+
+#+begin_src conf
+typeset -U PATH path
+path=("$HOME/bin" "$HOME/.local/bin" "/usr/local/bin" "$path[@]")
+export PATH
+#+end_src
+
+copy the pwait binary to your bin directory
+
+if you have a ~/bin directory in your home
+
+#+begin_src sh
+cp pwait ~/bin
+#+end_src
+
+if you dont have a bin directory in your home copy it to /usr/local/bin
+
+#+begin_src sh
+doas cp pwait /usr/local/bin
+#+end_src
+
+make sure your bin directory path is set in your emacs init.el
 
 ** linux
+*** waitpid
+
+On Linux we use waitpid to monitor system processes
+
 *** init.el
+
+linux init.el
 
 #+begin_src emacs-lisp
     (require 'org-id)
