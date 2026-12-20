@@ -2,7 +2,15 @@
 * emacs org agenda wait for pid
 ** resources
 
+Sacha Chua's blog post
+
 [[https://sachachua.com/blog/2026/12/update-task-status-when-process-is-finished/]]
+
+Youtube video
+
+Monitor processes with Emacs org mode using Sacha Chua's wait-for-pid function
+
+[[https://www.youtube.com/watch?v=6E49adl2O4U]]
 
 ** notes
 
