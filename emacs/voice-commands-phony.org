@@ -490,13 +490,21 @@ Tangles all code blocks in the current Org file to their specified output target
 Tangle current file
 #+end_example
 
-*** org todo state
+*** to do state
 
 Cycles the TODO state keyword of the current Org item.
 
 #+begin_example
-Change TODO state of an item
+to do state
 #+end_example
+
+*** wait for pid
+
+In org agenda to do state lets you monitor a pid and change the state from running to ready when it completes
+
+#+begin_src 
+wait for pid
+#+end_src
 
 *** narrow and widen commands
 **** narrow

@@ -1264,6 +1264,12 @@ unless the buffer is read-only."
   "Change TODO state of an item."
   (org-todo))
 
+;; org agenda wait for pid
+(phony-defun sacha-phony-org-wait-for-pid ("wait for pid")
+  "Set current task to RUNNING and wait for PID to exit."
+  (call-interactively #'my/org-wait-for-pid))
+
+
 ;; ----------------------------------------------------------------------------------
 ;; narrow and widen commands
 ;; ----------------------------------------------------------------------------------
