@@ -3,6 +3,13 @@
 ** resources
 
 [[https://sachachua.com/blog/2026/12/update-task-status-when-process-is-finished/]]
+** init.el lexical-binding
+
+make sure you emacs init.el start with lexical-binding
+
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t; -*-
+#+end_src
 
 ** freebsd
 *** init.el
