@@ -1638,6 +1638,17 @@ unless the buffer is read-only."
   "Send Ctrl+KEY via wtype."
   (call-process "wtype" nil nil nil "-M" "ctrl" my-wtype-ctrl-keys "-m" "ctrl"))
 
+;; turn "ctrl+k" / "CTRL+T" / "ctrl+l" into "control k" / "control t" / "control l"
+(defun my/phony-normalize-ctrl-plus (orig-fun sentence)
+  "Normalize `ctrl+<key>' tokens to `control <key>' before evaluating SENTENCE."
+  (funcall orig-fun
+           (replace-regexp-in-string
+            "\\bctrl\\+\\([[:alnum:]]+\\)"
+            "control \\1"
+            sentence t)))
+
+(advice-add 'sacha-phony-evaluate :around #'my/phony-normalize-ctrl-plus)
+
 ;; Escape (native Escape key via libxkbcommon)
 (phony-defun sacha-phony-type-escape ("escape")
   "Send Escape via wtype."
