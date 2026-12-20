@@ -1,0 +1,227 @@
+#+STARTUP: content
+* emacs org agenda wait for pid
+** resources
+
+[[https://sachachua.com/blog/2026/12/update-task-status-when-process-is-finished/]]
+
+** freebsd
+*** init.el
+
+#+begin_src emacs-lisp
+    (require 'org-id)
+
+    ;; process id
+    (defun sacha-consult-process-id (&optional prompt)
+        "Return a process ID."
+        (require 'consult)
+        (consult--read
+         (mapcar (lambda (pid)
+                   (let-alist (process-attributes pid)
+                     (cons (format "%s %s" pid .args) pid)))
+                 (list-system-processes))
+         :prompt (or prompt "Process: ")
+         :lookup #'consult--lookup-cdr))
+    
+    ;; Helper to get a readable label (args or comm) for PID
+    (defun my/org-process-label (pid)
+      "Return command string for PID from `process-attributes'."
+      (let* ((attrs (process-attributes pid))
+             (args (alist-get 'args attrs))
+             (comm (alist-get 'comm attrs)))
+        (string-trim (or args comm (format "pid %d" pid)))))
+
+    ;; org agenda wait for pid
+    (defun my/org-wait-for-pid (pid)
+      "Set the current task to RUNNING, record PID and process info, and set READY when PID exits."
+      (interactive (list (sacha-consult-process-id)))
+      (save-window-excursion
+        (when (derived-mode-p 'org-agenda-mode)
+          (org-agenda-switch-to))
+        (let* ((id (concat "id:" (org-id-get (point) t)))
+               (title (org-entry-get (point) "ITEM"))
+               (proc-label (my/org-process-label pid)))
+          (org-set-property "PID" (format "%d" pid))
+          (org-set-property "PROCESS" proc-label)
+          (org-todo "RUNNING")
+          (make-process
+           :name (format "pwait-%d" pid)
+           :command (list "pwait" (format "%d" pid))
+           :sentinel (lambda (_process _event)
+                       (save-window-excursion
+                         (org-open-link-from-string id)
+                         (let ((org-inhibit-logging t))
+                           (org-todo "READY"))
+                         (save-excursion
+                           (org-back-to-heading t)
+                           (let ((log-line (format "- State \"READY\"      from \"RUNNING\"    [%s]\n"
+                                                   (format-time-string "%Y-%m-%d %a %H:%M"))))
+                             (if (re-search-forward "^:LOGBOOK:[ \t]*$" (save-excursion (outline-next-heading) (point)) t)
+                                 (progn
+                                   (forward-line 1)
+                                   (insert log-line))
+                               (org-end-of-meta-data t)
+                               (insert ":LOGBOOK:\n" log-line ":END:\n")))))
+                       (when (fboundp 'notifications-notify)
+                         (ignore-errors
+                           (notifications-notify
+                            :title (format "Ready: %s" title)
+                            :body (format "Process finished: %s (%d)" proc-label pid)))))))))
+#+end_src
+
+** openbsd
+*** init.el
+
+#+begin_src emacs-lisp
+    (require 'org-id)
+
+    ;; process id
+    (defun sacha-consult-process-id (&optional prompt)
+        "Return a process ID."
+        (require 'consult)
+        (consult--read
+         (mapcar (lambda (pid)
+                   (let-alist (process-attributes pid)
+                     (cons (format "%s %s" pid .args) pid)))
+                 (list-system-processes))
+         :prompt (or prompt "Process: ")
+         :lookup #'consult--lookup-cdr))
+    
+    ;; Helper to get a readable label (args or comm) for PID
+    (defun my/org-process-label (pid)
+      "Return command string for PID from `process-attributes'."
+      (let* ((attrs (process-attributes pid))
+             (args (alist-get 'args attrs))
+             (comm (alist-get 'comm attrs)))
+        (string-trim (or args comm (format "pid %d" pid)))))
+
+    ;; org agenda wait for pid
+    (defun my/org-wait-for-pid (pid)
+      "Set the current task to RUNNING, record PID and process info, and set READY when PID exits."
+      (interactive (list (sacha-consult-process-id)))
+      (save-window-excursion
+        (when (derived-mode-p 'org-agenda-mode)
+          (org-agenda-switch-to))
+        (let* ((id (concat "id:" (org-id-get (point) t)))
+               (title (org-entry-get (point) "ITEM"))
+               (proc-label (my/org-process-label pid)))
+          (org-set-property "PID" (format "%d" pid))
+          (org-set-property "PROCESS" proc-label)
+          (org-todo "RUNNING")
+          (make-process
+           :name (format "pwait-%d" pid)
+           :command (list "pwait" (format "%d" pid))
+           :sentinel (lambda (_process _event)
+                       (save-window-excursion
+                         (org-open-link-from-string id)
+                         (let ((org-inhibit-logging t))
+                           (org-todo "READY"))
+                         (save-excursion
+                           (org-back-to-heading t)
+                           (let ((log-line (format "- State \"READY\"      from \"RUNNING\"    [%s]\n"
+                                                   (format-time-string "%Y-%m-%d %a %H:%M"))))
+                             (if (re-search-forward "^:LOGBOOK:[ \t]*$" (save-excursion (outline-next-heading) (point)) t)
+                                 (progn
+                                   (forward-line 1)
+                                   (insert log-line))
+                               (org-end-of-meta-data t)
+                               (insert ":LOGBOOK:\n" log-line ":END:\n")))))
+                       (when (fboundp 'notifications-notify)
+                         (ignore-errors
+                           (notifications-notify
+                            :title (format "Ready: %s" title)
+                            :body (format "Process finished: %s (%d)" proc-label pid)))))))))
+#+end_src
+
+*** pwait.c
+
+#+begin_src c
+#include <sys/types.h>
+#include <sys/event.h>
+#include <sys/time.h>
+#include <err.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) errx(1, "usage: pwait pid");
+    pid_t pid = (pid_t)strtol(argv[1], NULL, 10);
+    int kq = kqueue();
+    if (kq == -1) err(1, "kqueue");
+    struct kevent kev;
+    EV_SET(&kev, pid, EVFILT_PROC, EV_ADD | EV_ONESHOT, NOTE_EXIT, 0, NULL);
+    if (kevent(kq, &kev, 1, &kev, 1, NULL) == -1) err(1, "kevent");
+    return 0;
+}
+#+end_src
+
+Compile it once with
+
+#+begin_src sh
+cc -O2 -o ~/bin/pwait pwait.c
+#+end_src
+
+since ~/bin is already in your exec-path in init_2.el,
+
+** linux
+*** init.el
+
+#+begin_src emacs-lisp
+    (require 'org-id)
+
+    ;; process id
+    (defun sacha-consult-process-id (&optional prompt)
+        "Return a process ID."
+        (require 'consult)
+        (consult--read
+         (mapcar (lambda (pid)
+                   (let-alist (process-attributes pid)
+                     (cons (format "%s %s" pid .args) pid)))
+                 (list-system-processes))
+         :prompt (or prompt "Process: ")
+         :lookup #'consult--lookup-cdr))
+    
+    ;; Helper to get a readable label (args or comm) for PID
+    (defun my/org-process-label (pid)
+      "Return command string for PID from `process-attributes'."
+      (let* ((attrs (process-attributes pid))
+             (args (alist-get 'args attrs))
+             (comm (alist-get 'comm attrs)))
+        (string-trim (or args comm (format "pid %d" pid)))))
+
+    ;; org agenda wait for pid
+    (defun my/org-wait-for-pid (pid)
+      "Set the current task to RUNNING, record PID and process info, and set READY when PID exits."
+      (interactive (list (sacha-consult-process-id)))
+      (save-window-excursion
+        (when (derived-mode-p 'org-agenda-mode)
+          (org-agenda-switch-to))
+        (let* ((id (concat "id:" (org-id-get (point) t)))
+               (title (org-entry-get (point) "ITEM"))
+               (proc-label (my/org-process-label pid)))
+          (org-set-property "PID" (format "%d" pid))
+          (org-set-property "PROCESS" proc-label)
+          (org-todo "RUNNING")
+          (make-process
+           :name (format "waitpid-%d" pid)
+           :command (list "waitpid" (format "%d" pid))
+           :sentinel (lambda (_process _event)
+                       (save-window-excursion
+                         (org-open-link-from-string id)
+                         (let ((org-inhibit-logging t))
+                           (org-todo "READY"))
+                         (save-excursion
+                           (org-back-to-heading t)
+                           (let ((log-line (format "- State \"READY\"      from \"RUNNING\"    [%s]\n"
+                                                   (format-time-string "%Y-%m-%d %a %H:%M"))))
+                             (if (re-search-forward "^:LOGBOOK:[ \t]*$" (save-excursion (outline-next-heading) (point)) t)
+                                 (progn
+                                   (forward-line 1)
+                                   (insert log-line))
+                               (org-end-of-meta-data t)
+                               (insert ":LOGBOOK:\n" log-line ":END:\n")))))
+                       (when (fboundp 'notifications-notify)
+                         (ignore-errors
+                           (notifications-notify
+                            :title (format "Ready: %s" title)
+                            :body (format "Process finished: %s (%d)" proc-label pid)))))))))
+#+end_src
