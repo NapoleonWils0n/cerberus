@@ -13,7 +13,7 @@ There's also a podman-suite meta package that will pull additional packages for 
 To install podman-compose you need to install the py311-podman-compose package as well
 
 #+begin_src sh
-doas pkg install podman-suite py311-podman-compose
+doas pkg install podman-suite py312-podman-compose
 #+end_src
 
 *** fstab
