@@ -1,0 +1,97 @@
+#+STARTUP: content
+#+TODO: TODO RUNNING | READY DONE
+* task-spooler tasks
+** resources
+
+Emacs task-spooler package
+
+https://github.com/NapoleonWils0n/task-spooler
+
+task-spooler cli
+
+GPU Task Spooler, or ts for short, is a spooling system that helps manage CPU/GPU tasks easily. You can think of SLURM but for small individual servers rather than high-performance clusters.
+
+https://github.com/justanhduc/task-spooler
+
+Sacha Chua wait-for-pid function
+
+https://github.com/NapoleonWils0n/cerberus/blob/master/emacs/wait-for-pid.org
+
+Emacs org mode to do task
+
+https://orgmode.org/org.html#Breaking-Down-Tasks-into-Subtasks
+
+Freebsd dotfiles
+
+https://github.com/NapoleonWils0n/freebsd-dotfiles-xps
+
+Debian dotfiles
+
+https://github.com/NapoleonWils0n/debian-dotfiles
+
+** usage
+
+1) Create a heading to hold the to do items
+
+It is often advisable to break down large tasks into smaller, manageable subtasks. You can do this by creating an outline tree below a TODO item, with detailed subtasks on the tree.
+
+To keep an overview of the fraction of subtasks that have already been marked as done, insert either ‘[/]’ or ‘[%]’ anywhere in the headline.
+
+These cookies are updated each time the TODO status of a child changes, or when pressing C-c C-c on the cookie. For example: 
+
+2) Create todo sub headings for each command
+
+3) Set the org mode to do states header
+
+#+begin_example
+#+TODO: TODO RUNNING | READY DONE
+#+end_example
+
+4) create a org code babel source block for your code
+
+Use the :dir keyword on the source block and specify a directory in which to execute the code
+
+Prefix the command with either ts or tsp depending on the name of the task-spooler binary
+
+#+begin_example
+#+begin_src sh :dir ~/desktop/
+ts trim-clip-to -s 00:00:30 -i input.mkv -t 00:01:30 -o output.mkv
+#+end_src
+#+end_example
+
+5) execute the source code block by running on the source code block
+
+#+begin_example
+ctrl-c ctrl-c
+#+end_example
+
+6) run the wait-for-pid function on the source code block to do header
+
+#+begin_example
+M-x my/org-wait-for-pid
+#+end_example
+
+The to do state will change from running to ready when its complete
+
+And the main heading will update to show how many commands have been completed
+
+** commands to run [/]
+*** trim video from 30 second to 1 minute 30
+
+#+begin_src sh :dir ~/desktop/
+ts trim-clip-to -s 00:00:30 -i input.mkv -t 00:01:30 -o output.mkv
+#+end_src
+
+*** trim video from 1 minute 30 seconds to 2 minute 30 seconds
+
+#+begin_src sh :dir ~/desktop/
+ts trim-clip-to -s 00:01:30 -i input.mkv -t 00:02:30 -o output-2.mkv
+#+end_src
+
+
+
+
+
+
+
+
