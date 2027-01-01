@@ -1,0 +1,135 @@
+#+STARTUP: content
+* scratchpad
+** emacsclient
+
+#+begin_src sh
+emacsclient -a= -c -n -F "((name . \"scratchpad\"))"
+#+end_src
+
+** simple scratchpad
+
+#+begin_src emacs-lisp
+;; ----------------------------------------------------------------------------------
+;; scratchpad
+;; ----------------------------------------------------------------------------------
+
+;; Suppress the "When done with this frame, type C-x 5 0" message when
+;; opening a new emacsclient frame.
+(setq server-client-instructions nil)
+
+;; Interactive command to manually create a dedicated "scratchpad" frame
+;; (useful if invoked directly inside Emacs; MangoWM's toggle_named_scratchpad
+;; creates the frame via `emacsclient -c -n -F ...`).
+(defun scratchpad ()
+  "scratchpad"
+  (interactive)
+  (with-selected-frame (make-frame '((name . "scratchpad")
+                                     (minibuffer . only)
+                                     (auto-raise . t)  ; focus on this frame
+                                     (fullscreen . 0)  ; no fullscreen
+                                     (undecorated . t) ; remove title bar
+                                     (tool-bar-lines . 0)
+                                     (menu-bar-lines . 0)
+                                     (alpha . 100)))
+    (unwind-protect
+        ;; Switch to the *scratch* buffer while inside the scratchpad frame,
+        ;; and always clean up the frame when exiting the block.
+        (scratch-buffer)
+      (delete-frame))))
+
+;; Hide the mode line on all non-minibuffer windows of a "scratchpad" frame.
+(defun my/scratchpad-hide-mode-line (frame)
+  (when (and (frame-live-p frame)
+             (string= (frame-parameter frame 'name) "scratchpad"))
+    (dolist (win (window-list frame 'nomini))
+      (set-window-parameter win 'mode-line-format 'none))))
+
+(add-hook 'after-make-frame-functions #'my/scratchpad-hide-mode-line)
+#+end_src
+
+** scratchpad that runs execute-extended-command
+
+#+begin_src emacs-lisp
+;; ----------------------------------------------------------------------------------
+;; scratchpad
+;; ----------------------------------------------------------------------------------
+
+;; Suppress the "When done with this frame, type C-x 5 0" message when
+;; opening a new emacsclient frame.
+(setq server-client-instructions nil)
+
+;; Interactive command to manually create a dedicated "scratchpad" frame
+;; (useful if invoked directly inside Emacs; MangoWM's toggle_named_scratchpad
+;; creates the frame via `emacsclient -c -n -F ...`).
+(defun scratchpad ()
+  "scratchpad"
+  (interactive)
+  (with-selected-frame (make-frame '((name . "scratchpad")
+                                     (minibuffer . only)
+                                     (auto-raise . t)  ; focus on this frame
+                                     (fullscreen . 0)  ; no fullscreen
+                                     (undecorated . t) ; remove title bar
+                                     (tool-bar-lines . 0)
+                                     (menu-bar-lines . 0)
+                                     (alpha . 100)))
+    (unwind-protect
+        ;; Switch to the *scratch* buffer while inside the scratchpad frame,
+        ;; and always clean up the frame when exiting the block.
+        (scratch-buffer)
+      (delete-frame))))
+
+;; Tracks the pending timer so rapid frame events don't queue duplicate M-x calls.
+(defvar my/scratchpad-timer nil)
+
+;; Tracks the last selected frame so M-x only triggers when switching *to*
+;; a frame rather than on every selection event within the same frame.
+(defvar my/scratchpad--last-selected nil)
+
+;; Return non-nil if FRAME is live and named "scratchpad".
+(defun my/scratchpad-frame-p (frame)
+  (and (frame-live-p frame)
+       (string= (frame-parameter frame 'name) "scratchpad")))
+
+;; Runs when a new frame is created: hides the mode line on the scratchpad
+;; frame and schedules `execute-extended-command` (M-x) shortly after creation
+;; so Wayland/MangoWM finishes mapping the window first.
+(defun my/scratchpad-on-make-frame (frame)
+  (when (my/scratchpad-frame-p frame)
+    (set-window-parameter (frame-selected-window frame) 'mode-line-format 'none)
+    (when (timerp my/scratchpad-timer)
+      (cancel-timer my/scratchpad-timer))
+    (setq my/scratchpad-timer
+          (run-with-timer
+           0.1 nil
+           (lambda (f)
+             (when (and (my/scratchpad-frame-p f)
+                        (null (active-minibuffer-window)))
+               (select-frame-set-input-focus f)
+               (call-interactively #'execute-extended-command)))
+           frame))))
+
+(add-hook 'after-make-frame-functions #'my/scratchpad-on-make-frame)
+
+;; Runs when the selected frame changes: handles reshowing an already-created
+;; scratchpad frame via `toggle_named_scratchpad` (which does not re-trigger
+;; `after-make-frame-functions`).
+(defun my/scratchpad-on-select (frame)
+  (when (frame-live-p frame)
+    (let ((is-sp (my/scratchpad-frame-p frame)))
+      (unless (eq frame my/scratchpad--last-selected)
+        (setq my/scratchpad--last-selected frame)
+        (when (and is-sp
+                   (null (active-minibuffer-window)))
+          (run-with-timer
+           0.05 nil
+           (lambda (f)
+             ;; Only open M-x if the scratchpad frame still exists and no
+             ;; minibuffer is already active.
+             (when (and (my/scratchpad-frame-p f)
+                        (eq (selected-frame) f)
+                        (null (active-minibuffer-window)))
+               (call-interactively #'execute-extended-command)))
+           frame))))))
+
+(add-hook 'window-selection-change-functions #'my/scratchpad-on-select)
+#+end_src
